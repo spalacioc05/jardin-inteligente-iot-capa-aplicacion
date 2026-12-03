@@ -1,4 +1,6 @@
 import { Droplets, Lightbulb, Sparkles, TrendingDown } from 'lucide-react'
+import { useState } from 'react'
+import { TelemetryWindowPicker } from '@/components/TelemetryWindowPicker'
 import { PageHeader } from '@/components/PageHeader'
 import { DataOriginBadge } from '@/components/status'
 import { Badge } from '@/components/ui/badge'
@@ -49,7 +51,8 @@ function Kpi({ label, value, hint }: { label: string; value: string; hint?: stri
 }
 
 export default function IntelligencePage() {
-  const { selected, tel, analysis, soilThreshold, simulated } = useIntelligence()
+  const [hours, setHours] = useState(2)
+  const { selected, tel, analysis, soilThreshold, simulated } = useIntelligence(hours)
 
   if (!selected) return <EmptyState title="Sin dispositivo seleccionado">Seleccione un dispositivo para ver su análisis.</EmptyState>
   if (tel.error) return <ErrorState error={tel.error} onRetry={() => void tel.refetch()} title="No se pudo cargar la telemetría reciente" />
@@ -68,8 +71,9 @@ export default function IntelligencePage() {
         actions={<DataOriginBadge simulated={simulated} />}
       />
       <p className="-mt-3 text-xs text-ink-2" data-testid="coverage">
-        Base del análisis: {samples.length} mediciones{first && last ? ` entre ${fmtDateTime(new Date(first.t).toISOString())} y ${fmtDateTime(new Date(last.t).toISOString())}` : ''} (máximo 500, las más recientes de las últimas 2 h).
+        Base del análisis: {samples.length} mediciones{first && last ? ` entre ${fmtDateTime(new Date(first.t).toISOString())} y ${fmtDateTime(new Date(last.t).toISOString())}` : ''} (últimas {hours} h).
       </p>
+      <TelemetryWindowPicker hours={hours} onChange={setHours} data={tel.data} />
 
       <Card>
         <CardHeader title="Recomendaciones" subtitle="Generadas por reglas con evidencia; se distinguen observaciones de hipótesis." icon={<Sparkles className="size-4" />} />
@@ -86,7 +90,7 @@ export default function IntelligencePage() {
         <CardHeader title="Humedad del suelo y próximo cruce del umbral" subtitle={`Indicador relativo derivado del ADC (no es humedad volumétrica) · umbral configurado ${fmtNumber(soilThreshold, 0)} %`} icon={<TrendingDown className="size-4" />} />
         <CardBody className="space-y-3">
           {chart.length < 2 ? (
-            <EmptyState title="Sin datos suficientes para graficar">Aún no hay mediciones válidas de humedad en las últimas 2 h.</EmptyState>
+            <EmptyState title="Sin datos suficientes para graficar">Aún no hay mediciones válidas de humedad en las últimas {hours} h.</EmptyState>
           ) : (
             <TimeSeriesChart data={chart} color="var(--jd-green-500)" unit="%" domain={[0, 100]} label="Humedad del suelo con proyección discontinua hacia el umbral" threshold={{ value: soilThreshold, label: `Umbral ${fmtNumber(soilThreshold, 0)} %` }} projection={prediction.line} />
           )}

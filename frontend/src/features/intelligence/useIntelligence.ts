@@ -8,11 +8,11 @@ import { splitByOrigin, toSamples } from '@/lib/analytics/samples'
 import { summarizeWater } from '@/lib/analytics/water'
 
 /** Análisis determinista de la telemetría reciente del dispositivo seleccionado (compartido por Resumen e Inteligencia). */
-export function useIntelligence() {
+export function useIntelligence(hours = 2) {
   const { selected } = useDevices()
   const id = selected?.id
   const status = useStatus(id)
-  const tel = useRecentTelemetry(id)
+  const tel = useRecentTelemetry(id, hours)
   const config = useConfig(id)
   const soilThreshold = useSoilThreshold(id)
   const lightThreshold = (config.data?.applied ?? config.data?.desired)?.umbral_iluminacion_pct ?? 3
@@ -33,5 +33,5 @@ export function useIntelligence() {
     return { samples, cycles, prediction, recs, chart, water: summarizeWater(cycles) }
   }, [tel.data, status.data, simulated, soilThreshold, lightThreshold, nowMs])
 
-  return { selected, status, tel, analysis, soilThreshold, lightThreshold, simulated }
+  return { selected, status, tel, analysis, soilThreshold, lightThreshold, simulated, hours }
 }

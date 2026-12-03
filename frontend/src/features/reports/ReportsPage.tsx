@@ -1,5 +1,6 @@
 import { Download, FileJson, Printer } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { TelemetryWindowPicker } from '@/components/TelemetryWindowPicker'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardBody, CardHeader } from '@/components/ui/card'
@@ -99,7 +100,8 @@ function ReportDocument({ r }: { r: Report }) {
 }
 
 export default function ReportsPage() {
-  const { selected, status, tel, analysis, soilThreshold, lightThreshold, simulated } = useIntelligence()
+  const [hours, setHours] = useState(2)
+  const { selected, status, tel, analysis, soilThreshold, lightThreshold, simulated } = useIntelligence(hours)
   const [sections, setSections] = useState<ReportSections>(ALL_SECTIONS)
 
   const report = useMemo(() => {
@@ -109,10 +111,10 @@ export default function ReportsPage() {
     const first = analysis.samples[0], last = analysis.samples[analysis.samples.length - 1]
     return buildReport({
       generatedAt: new Date(nowMs), device: { id: selected.id, name: selected.name, adapter: selected.adapter, simulated }, status: status.data,
-      thresholds: { soil: soilThreshold, light: lightThreshold }, window: { from: first?.t ?? null, to: last?.t ?? null, rows: analysis.samples.length },
+      thresholds: { soil: soilThreshold, light: lightThreshold }, window: { from: first?.t ?? null, to: last?.t ?? null, rows: analysis.samples.length, hours, truncated: tel.data.truncated, total: tel.data.total },
       cycles: analysis.cycles, water: analysis.water, recommendations: analysis.recs, prediction: analysis.prediction, diagnostics: diagnose(rows, { nowMs }), sections,
     })
-  }, [selected, status.data, tel.data, tel.dataUpdatedAt, analysis, simulated, soilThreshold, lightThreshold, sections])
+  }, [selected, status.data, tel.data, tel.dataUpdatedAt, analysis, simulated, soilThreshold, lightThreshold, sections, hours])
 
   if (!selected) return <EmptyState title="Sin dispositivo seleccionado">Seleccione un dispositivo para generar su informe.</EmptyState>
   if (tel.error) return <ErrorState error={tel.error} onRetry={() => void tel.refetch()} title="No se pudo cargar la telemetría reciente" />
@@ -128,6 +130,7 @@ export default function ReportsPage() {
         <Card>
           <CardHeader title="Contenido y exportación" subtitle="Para obtener un PDF, use «Imprimir» y elija «Guardar como PDF»." />
           <CardBody className="space-y-4">
+            <TelemetryWindowPicker hours={hours} onChange={setHours} data={tel.data} />
             <fieldset className="flex flex-wrap gap-x-6 gap-y-2">
               <legend className="sr-only">Secciones del informe</legend>
               {(Object.keys(label) as Array<keyof ReportSections>).map((k) => (

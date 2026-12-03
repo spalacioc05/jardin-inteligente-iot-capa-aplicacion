@@ -7,7 +7,7 @@ import { toSamples } from '@/lib/analytics/samples'
 import { summarizeWater } from '@/lib/analytics/water'
 import { status, telemetry } from '@/test/fixtures'
 import type { Telemetry } from '@/types/api'
-import { ALL_SECTIONS, buildReport, csvCell, cyclesToCsv, reportFileName, reportToJson, type ReportInput } from './report'
+import { ALL_SECTIONS, buildReport, windowNote, csvCell, cyclesToCsv, reportFileName, reportToJson, type ReportInput } from './report'
 
 const NOW = Date.parse('2026-12-02T12:00:00Z')
 
@@ -94,5 +94,14 @@ describe('informes', () => {
     expect(csvCell('a,b')).toBe('"a,b"')
     expect(csvCell(-3)).toBe('-3') // números negativos legítimos no se alteran
     expect(csvCell(null)).toBe('')
+  })
+
+  it('la nota de alcance usa la ventana real y declara el recorte por tope', () => {
+    expect(windowNote({ from: 0, to: 1, rows: 1440, hours: 2 })).toMatch(/últimas 2 h \(1\.?440 mensajes\)/)
+    expect(windowNote({ from: 0, to: 1, rows: 1440, hours: 2 })).not.toMatch(/500/)
+    const cut = windowNote({ from: 0, to: 1, rows: 20000, hours: 48, truncated: true, total: 34560 })
+    expect(cut).toMatch(/tope de la consulta/)
+    expect(cut).toMatch(/34\.?560/)
+    expect(buildReport(input()).notes.at(-1)).toMatch(/no es un histórico completo/)
   })
 })

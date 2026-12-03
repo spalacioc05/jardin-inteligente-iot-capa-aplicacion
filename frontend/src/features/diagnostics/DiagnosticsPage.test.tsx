@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeService as svc, resetFakeService } from '@/test/fakeService'
 import { telemetry } from '@/test/fixtures'
@@ -74,5 +74,24 @@ describe('DiagnosticsPage', () => {
     await waitFor(() => expect(sync).toHaveTextContent('Sin conexión'))
     expect(sync).toHaveTextContent('Pendientes: 7')
     expect(sync).toHaveTextContent('timeout')
+  })
+
+  it('ya no recorta a 500 filas: pagina la ventana completa y permite ampliarla', async () => {
+    const all = rows(2600)
+    vi.mocked(svc.getTelemetryPage).mockImplementation((async (_id: string, q: { page: number; pageSize: number }) => ({
+      items: all.slice((q.page - 1) * q.pageSize, q.page * q.pageSize), total: all.length, page: q.page, page_size: q.pageSize,
+    })) as never)
+    renderPage(<DiagnosticsPage />)
+    await waitFor(() => expect(screen.getByTestId('diag-coverage')).toHaveTextContent('2600 mensajes'))
+    const calls = vi.mocked(svc.getTelemetryPage).mock.calls.map((c) => c[1] as { page: number; pageSize: number; from?: string })
+    expect(calls.every((c) => c.pageSize === 1000)).toBe(true)
+    expect(calls.map((c) => c.page).sort()).toEqual([1, 2, 3])
+    expect(screen.getByTestId('diag-coverage')).toHaveTextContent('últimas 2 h')
+    expect(screen.queryByTestId('window-truncated')).toBeNull()
+    vi.mocked(svc.getTelemetryPage).mockClear()
+    fireEvent.click(screen.getByRole('radio', { name: '24 h' }))
+    await waitFor(() => expect(screen.getByTestId('diag-coverage')).toHaveTextContent('últimas 24 h'))
+    const from = Date.parse((vi.mocked(svc.getTelemetryPage).mock.calls[0]![1] as { from: string }).from)
+    expect(Date.now() - from).toBeGreaterThan(23.9 * 3600_000)
   })
 })

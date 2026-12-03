@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import type { EventFilters, VariableKey } from '@/types/api'
+import { DEFAULT_TELEMETRY_CAP, fetchTelemetryRange } from '@/lib/rangeFetch'
 import { service } from '@/services'
 import type { Range } from '@/types/service'
 
@@ -80,12 +81,26 @@ export const useQualitySummary = (id: string | undefined) =>
     refetchInterval: 30_000,
   })
 
-/** Telemetría reciente acotada (máx. 500 filas) para la analítica: misma consulta en modo local y cloud. */
-export const useRecentTelemetry = (id: string | undefined, hours = 2) =>
+/** Ventanas de telemetría cruda que ofrecen Inteligencia, Diagnóstico e Informes. Más allá de 48 h use Análisis (series agregadas). */
+export const TELEMETRY_WINDOWS = [
+  { hours: 2, label: '2 h' },
+  { hours: 6, label: '6 h' },
+  { hours: 24, label: '24 h' },
+  { hours: 48, label: '48 h' },
+] as const
+
+/**
+ * Telemetría de las últimas `hours` horas, paginada (1000 filas por página) hasta un tope declarado (`truncated`).
+ * Sustituye al antiguo corte fijo de 500 filas / 2 h; misma consulta en modo local y cloud.
+ */
+export const useRecentTelemetry = (id: string | undefined, hours = 2, maxRows = DEFAULT_TELEMETRY_CAP) =>
   useQuery({
-    queryKey: ['telemetry-recent', id, hours],
-    queryFn: () => service.getTelemetryPage(id!, { from: new Date(Date.now() - hours * 3600_000).toISOString(), page: 1, pageSize: 500 }),
+    queryKey: ['telemetry-recent', id, hours, maxRows],
+    queryFn: async ({ signal }) => {
+      const r = await fetchTelemetryRange(service, id!, { from: new Date(Date.now() - hours * 3600_000).toISOString() }, maxRows, signal)
+      return { items: r.items, total: r.total, truncated: r.truncated, page: 1, page_size: r.items.length }
+    },
     enabled: !!id,
-    refetchInterval: 30_000,
+    refetchInterval: hours <= 2 ? 30_000 : 120_000,
     staleTime: 15_000,
   })

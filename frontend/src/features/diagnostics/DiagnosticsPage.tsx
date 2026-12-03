@@ -1,5 +1,6 @@
 import { CloudUpload, Gauge, ShieldCheck, Stethoscope } from 'lucide-react'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
+import { TelemetryWindowPicker } from '@/components/TelemetryWindowPicker'
 import { PageHeader } from '@/components/PageHeader'
 import { DataOriginBadge } from '@/components/status'
 import { Badge } from '@/components/ui/badge'
@@ -33,7 +34,8 @@ export default function DiagnosticsPage() {
   const { selected } = useDevices()
   const id = selected?.id
   const status = useStatus(id)
-  const tel = useRecentTelemetry(id)
+  const [hours, setHours] = useState(2)
+  const tel = useRecentTelemetry(id, hours)
   const config = useConfig(id)
   const quality = useQualitySummary(id)
   const system = useSystem()
@@ -63,8 +65,9 @@ export default function DiagnosticsPage() {
         actions={<DataOriginBadge simulated={simulated} />}
       />
       <p className="-mt-3 text-xs text-ink-2" data-testid="diag-coverage">
-        Base: {report.rows} mensajes{report.from && report.to ? ` entre ${fmtDateTime(new Date(report.from).toISOString())} y ${fmtDateTime(new Date(report.to).toISOString())}` : ''} (máximo 500, los más recientes de las últimas 2 h). Los porcentajes son estimaciones sobre esta ventana.
+        Base: {report.rows} mensajes{report.from && report.to ? ` entre ${fmtDateTime(new Date(report.from).toISOString())} y ${fmtDateTime(new Date(report.to).toISOString())}` : ''} (últimas {hours} h). Los porcentajes son estimaciones sobre esta ventana.
       </p>
+      <TelemetryWindowPicker hours={hours} onChange={setHours} data={tel.data} />
 
       <Card>
         <CardHeader title="Veredicto" subtitle="Resume el peor hallazgo de la ventana." icon={<Stethoscope className="size-4" />} action={<Badge tone={v.tone} data-testid="diag-verdict" data-verdict={report.verdict}>{v.label}</Badge>} />

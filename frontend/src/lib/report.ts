@@ -21,7 +21,7 @@ export interface ReportInput {
   device: { id: string; name: string; adapter: string; simulated: boolean }
   status: DeviceStatus
   thresholds: { soil: number; light: number }
-  window: { from: number | null; to: number | null; rows: number }
+  window: { from: number | null; to: number | null; rows: number; hours?: number; truncated?: boolean; total?: number }
   cycles: Cycle[]
   water: WaterSummary
   recommendations: Recommendation[]
@@ -69,8 +69,14 @@ export const REPORT_NOTES = [
   `El volumen de agua es NOMINAL (duración × ${NOMINAL_FLOW_L_PER_H} L/h ÷ 3600, caudal del fabricante). No existe caudalímetro: no es un volumen medido ni se afirman ahorros.`,
   'Los ciclos de riego se reconstruyen de las transiciones reportadas; los incompletos no tienen duración y se excluyen de los totales.',
   'Las recomendaciones son reglas deterministas con evidencia; las hipótesis requieren comprobación y no son diagnósticos de la planta.',
-  'El análisis cubre sólo la ventana consultada (máx. 500 mensajes, últimas 2 h): no es un histórico completo.',
 ]
+
+/** Nota de alcance según la ventana realmente consultada (sin cifras fijas). */
+export function windowNote(w: ReportInput['window']): string {
+  const span = w.hours ? `las últimas ${w.hours} h` : 'la ventana consultada'
+  const cut = w.truncated ? ` Se alcanzó el tope de la consulta: ${w.rows.toLocaleString('es-CO')} de ${(w.total ?? w.rows).toLocaleString('es-CO')} mensajes, así que los más antiguos de la ventana no están incluidos.` : ''
+  return `El análisis cubre ${span} (${w.rows.toLocaleString('es-CO')} mensajes): no es un histórico completo; para períodos largos use Análisis avanzado, Análisis de riego y Sostenibilidad.${cut}`
+}
 
 export function buildReport(i: ReportInput): Report {
   const sections = i.sections ?? ALL_SECTIONS
@@ -106,7 +112,7 @@ export function buildReport(i: ReportInput): Report {
     recommendations: sections.recommendations ? i.recommendations : null,
     prediction: { status: i.prediction.status, message: i.prediction.message },
     diagnostics: sections.diagnostics ? i.diagnostics : null,
-    notes: REPORT_NOTES,
+    notes: [...REPORT_NOTES, windowNote(i.window)],
   }
 }
 
