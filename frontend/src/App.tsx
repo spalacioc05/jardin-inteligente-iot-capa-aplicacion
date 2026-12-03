@@ -22,6 +22,7 @@ const AlertsPage = lazy(() => import('@/features/alerts/AlertsPage'))
 const DevicesPage = lazy(() => import('@/features/devices/DevicesPage'))
 const TwinPage = lazy(() => import('@/features/twin/TwinPage'))
 const IntelligencePage = lazy(() => import('@/features/intelligence/IntelligencePage'))
+const LabPage = lazy(() => import('@/features/lab/LabPage'))
 
 const PageFallback = () => (
   <div className="space-y-4" aria-busy="true" aria-label="Cargando página">
@@ -41,6 +42,7 @@ export const routes = [
       { index: true, element: <DashboardPage /> },
       { path: 'gemelo', element: lazyEl(<TwinPage />) },
       { path: 'inteligencia', element: lazyEl(<IntelligencePage />) },
+      { path: 'laboratorio', element: lazyEl(<LabPage />) },
       { path: 'monitoreo', element: lazyEl(<MonitoringPage />) },
       { path: 'control', element: lazyEl(<ControlPage />) },
       { path: 'configuracion', element: lazyEl(<ConfigurationPage />) },

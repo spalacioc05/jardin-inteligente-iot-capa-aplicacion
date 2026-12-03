@@ -1,5 +1,5 @@
 import {
-  type LucideIcon, Activity, Bell, Boxes, ChartLine, Cpu, LayoutDashboard, LogOut, Menu, Moon, Power, Settings2, Sparkles, Sun, X,
+  type LucideIcon, Activity, Bell, Boxes, ChartLine, Cpu, FlaskConical, LayoutDashboard, LogOut, Menu, Moon, Power, Settings2, Sparkles, Sun, X,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
@@ -30,6 +30,7 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
   ] },
   { title: 'Inteligencia', items: [
     { to: '/inteligencia', label: 'Centro de inteligencia', icon: Sparkles },
+    { to: '/laboratorio', label: 'Laboratorio virtual', icon: FlaskConical },
     { to: '/historico', label: 'Históricos', icon: ChartLine },
   ] },
   { title: 'Gestión', items: [

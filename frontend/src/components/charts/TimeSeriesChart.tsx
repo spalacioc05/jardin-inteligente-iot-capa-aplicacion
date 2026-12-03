@@ -24,13 +24,15 @@ interface Props {
   bandLabel?: string
   /** Segmento de extrapolación (explicable); se dibuja discontinuo y se rotula como estimación. */
   projection?: Array<{ t: number; v: number }>
+  /** Formateador del eje X y del tooltip cuando el tiempo no es un reloj (p. ej. segundos simulados). */
+  xFormat?: (t: number) => string
 }
 
 const tickFmt = (spanMs: number) => (t: number) =>
   new Intl.DateTimeFormat('es-CO', spanMs > 36 * 3600_000 ? { day: '2-digit', month: 'short' } : { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/Bogota' }).format(new Date(t))
 
 /** Serie temporal: línea fina de 2 px, sin leyenda (una sola serie), rejilla recesiva, cursor + tooltip. */
-export function TimeSeriesChart({ data, color, unit, digits = 1, height = 240, domain, threshold, label, spanMs, bandLabel = 'mín–máx', projection }: Props) {
+export function TimeSeriesChart({ data, color, unit, digits = 1, height = 240, domain, threshold, label, spanMs, bandLabel = 'mín–máx', projection, xFormat }: Props) {
   const gid = useId().replace(/:/g, '')
   const span = spanMs ?? (data.length > 1 ? data[data.length - 1]!.t - data[0]!.t : 3600_000)
   const hasBand = data.some((d) => d.min != null && d.max != null)
@@ -61,7 +63,7 @@ export function TimeSeriesChart({ data, color, unit, digits = 1, height = 240, d
             </linearGradient>
           </defs>
           <CartesianGrid vertical={false} strokeDasharray="3 4" />
-          <XAxis dataKey="t" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={tickFmt(span)} tickLine={false} axisLine={false} minTickGap={48} />
+          <XAxis dataKey="t" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={xFormat ?? tickFmt(span)} tickLine={false} axisLine={false} minTickGap={48} />
           <YAxis domain={dom} tickLine={false} axisLine={false} width={46} tickFormatter={(v: number) => fmtNumber(v, digits > 0 ? 0 : 0)} />
           <Tooltip
             cursor={{ stroke: 'var(--jd-ink-2)', strokeDasharray: '3 3', strokeOpacity: 0.6 }}
@@ -70,7 +72,7 @@ export function TimeSeriesChart({ data, color, unit, digits = 1, height = 240, d
               if (!active || !p) return null
               return (
                 <div className="rounded-lg border border-line bg-surface px-3 py-2 text-xs shadow-lg">
-                  <p className="text-ink-2">{new Intl.DateTimeFormat('es-CO', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, timeZone: 'America/Bogota' }).format(new Date(p.t))}</p>
+                  <p className="text-ink-2">{xFormat ? xFormat(p.t) : new Intl.DateTimeFormat('es-CO', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, timeZone: 'America/Bogota' }).format(new Date(p.t))}</p>
                   <p className="mt-0.5 flex items-center gap-1.5 text-sm font-semibold text-ink">
                     <span className="inline-block h-0.5 w-3 rounded" style={{ background: color }} />
                     {p.v === null ? (p.p != null ? `≈ ${fmtNumber(p.p, digits)} ${unit} (estimación)` : 'N/D') : `${fmtNumber(p.v, digits)} ${unit}`}
