@@ -133,6 +133,10 @@ test('Control manual: solicitado frente a reportado, motivos de bloqueo, confirm
 test('Laboratorio: guarda dos experimentos, los compara y exporta la comparación rotulada', async ({ page }) => {
   await page.goto('/laboratorio')
   await page.getByLabel('Escenario').selectOption('riego-automatico')
+  // el gemelo del laboratorio responde al instante simulado (3D con WebGL o esquema 2D si no hay)
+  await expect(page.getByTestId('lab-twin-view')).toBeVisible()
+  await page.getByTestId('lab-frame').fill('5')
+  await expect(page.getByTestId('lab-frame-label')).toContainText('5 s de')
   await page.getByTestId('lab-exp-save').click()
   await page.getByLabel(/Umbral de humedad \(%\)$/).fill('70')
   await page.getByTestId('lab-exp-save').click()

@@ -192,10 +192,10 @@ Hasta 6 ejecuciones guardadas **sólo en memoria** (se pierden al cerrar la pest
 
 | Suite | Resultado |
 |---|---|
-| Backend (`pytest`) | 253 pasan |
-| Frontend (`vitest`) | 250 pasan |
-| E2E (Playwright, backend real con simulador, SQLite temporal) | 26 pasan (incluye mantenimiento, línea de tiempo, notificaciones, gemelo en vivo, laboratorio, informes) |
-| Autorización contra PostgreSQL local (JWT reales, `test_supabase_local_authz.py`) | 24 pasan (PostgreSQL 15 local; Cloud usa 17) |
+| Backend (`pytest`, sin la suite de autorización) | 229 pasan |
+| Frontend (`vitest`) | 364 pasan (42 archivos) |
+| E2E (Playwright, backend real con simulador, SQLite temporal, puerto y compilación aislados) | 49 pasan, 1 omitido (capturas del gemelo 3D, sólo con `E2E_CAPTURAS=1`); incluye análisis avanzado, riego, sostenibilidad, control, experimentos del laboratorio y gemelo 3D con WebGL por software |
+| Autorización contra PostgreSQL local (JWT reales, `test_supabase_local_authz.py`) | 24 pasaron el 3 dic 2026 antes de esta ampliación; no se volvieron a ejecutar tras ella (PostgreSQL 15 local; Cloud usa 17) |
 
 ## Limitaciones
 

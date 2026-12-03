@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { SCENARIOS } from '@/lib/lab/scenarios'
+import { runScenario } from '@/lib/lab/engine'
+import { SCENARIOS, scenarioById } from '@/lib/lab/scenarios'
 import * as download from '@/lib/download'
 import LabPage from './LabPage'
 
@@ -94,5 +95,23 @@ describe('LabPage', () => {
     // eliminar uno vuelve a la lista sin comparación
     fireEvent.click(screen.getAllByRole('button', { name: /Eliminar experimento/ })[0]!)
     expect(screen.queryByTestId('lab-exp-compare')).toBeNull()
+  })
+
+  it('el gemelo del laboratorio sigue el instante simulado y rotula el origen (sin WebGL usa el esquema 2D)', () => {
+    renderPage(<LabPage />)
+    fireEvent.change(screen.getByLabelText('Escenario'), { target: { value: 'riego-automatico' } })
+    const run = runScenario(scenarioById('riego-automatico')!)
+    const on = run.samples.findIndex((x) => x.pump)
+    const off = run.samples.findIndex((x) => !x.pump)
+    expect(on).toBeGreaterThan(-1)
+    const view = screen.getByTestId('lab-twin-view')
+    fireEvent.change(screen.getByTestId('lab-frame'), { target: { value: String(on) } })
+    expect(within(view).getByTestId('twin-bomba')).toHaveAttribute('data-state', 'activo')
+    expect(screen.getByTestId('lab-frame-label')).toHaveTextContent(`${on} s de`)
+    fireEvent.change(screen.getByTestId('lab-frame'), { target: { value: String(off === on ? 0 : off) } })
+    expect(within(view).getByTestId('twin-bomba')).not.toHaveAttribute('data-state', 'activo')
+    // la simulación no modela el DHT11: jamás se dibuja como 0
+    expect(screen.getByTestId('lab-twin')).toHaveTextContent(/sin lectura/)
+    expect(screen.getByTestId('lab-twin')).toHaveTextContent(/no envía nada al jardín real/i)
   })
 })

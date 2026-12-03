@@ -7,6 +7,9 @@ import { Card, CardBody, CardHeader } from '@/components/ui/card'
 import { Field, Input, Select } from '@/components/ui/field'
 import { CompareChart } from '@/components/charts/CompareChart'
 import { TimeSeriesChart } from '@/components/charts/TimeSeriesChart'
+import { DigitalTwin3D } from '@/features/twin/DigitalTwin3D'
+import { labFrameToTwinModel } from '@/features/twin/labAdapter'
+import type { TwinComponentId } from '@/features/twin/twinModel'
 import { downloadText } from '@/lib/download'
 import { fmtDuration, fmtNumber } from '@/lib/format'
 import { DEFAULT_PARAMS, compareRuns, runScenario, runToCsv, runToJson, type LabParams, type LabRun, type LabSample } from '@/lib/lab/engine'
@@ -80,6 +83,8 @@ export default function LabPage() {
   const [expB, setExpB] = useState('')
   const [expMsg, setExpMsg] = useState<string | null>(null)
   const seq = useRef(0)
+  const [frame, setFrame] = useState<number | null>(null) // null = último instante
+  const [twinSel, setTwinSel] = useState<TwinComponentId | null>(null)
 
   const params: Partial<LabParams> = useMemo(() => {
     const o: Partial<LabParams> = {}
@@ -100,6 +105,9 @@ export default function LabPage() {
 
   const effective = { ...DEFAULT_PARAMS, ...scenario.params }
   const run = result.run
+  const lastT = run ? run.samples.length - 1 : 0
+  const frameIdx = run ? Math.min(frame ?? lastT, lastT) : 0
+  const twinModel = useMemo(() => (run && run.samples.length ? labFrameToTwinModel(run.samples[frameIdx]!) : null), [run, frameIdx])
   const exportName = `laboratorio_${scenario.id}_${run?.fingerprint ?? 'sin-datos'}`
   const expLookup = (id: string) => experiments.find((e) => e.id === id) ?? null
   const ea = expLookup(expA)
@@ -167,6 +175,20 @@ export default function LabPage() {
             <Kpi label="Volumen nominal" value={`${fmtNumber(run.summary.nominalVolumeL, 2)} L`} hint={`Caudal nominal ${NOMINAL_FLOW_L_PER_H} L/h · no es una medición`} />
             <Kpi label="Humedad relativa" value={`${fmtNumber(run.summary.soilStart)} → ${fmtNumber(run.summary.soilEnd)} %`} hint={`Mín. ${fmtNumber(run.summary.soilMin)} · máx. ${fmtNumber(run.summary.soilMax)} %`} />
           </div>
+
+          <Card data-testid="lab-twin">
+            <CardHeader title="Gemelo del laboratorio" subtitle="La misma escena del gemelo digital, alimentada por la simulación: cambia al instante con el escenario, los parámetros y el instante elegido. No envía nada al jardín real." />
+            <CardBody className="space-y-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <label htmlFor="lab-frame" className="text-sm font-medium text-ink">Instante simulado</label>
+                <input id="lab-frame" type="range" min={0} max={lastT} value={frameIdx} onChange={(e) => setFrame(Number(e.target.value))} className="min-w-48 flex-1 accent-[var(--jd-green-700)]" data-testid="lab-frame" aria-valuetext={`${frameIdx} s`} />
+                <span className="tabular text-sm text-ink-2" data-testid="lab-frame-label">{frameIdx} s de {lastT} s</span>
+                {frame !== null && <Button size="sm" variant="secondary" onClick={() => setFrame(null)}>Ir al final</Button>}
+              </div>
+              {twinModel && <div data-testid="lab-twin-view"><DigitalTwin3D model={twinModel} selected={twinSel} onSelect={setTwinSel} simulatedLabel="SIMULADO · LABORATORIO" /></div>}
+              <p className="text-xs text-ink-2">Origen: simulación de laboratorio (modelo ideal sin ruido). El laboratorio no modela el DHT11: temperatura y humedad ambiental aparecen «sin lectura».</p>
+            </CardBody>
+          </Card>
 
           <Card>
             <CardHeader title="Evolución" subtitle="Humedad relativa del suelo (modelo) y distancia sensor–agua." />
