@@ -6,6 +6,8 @@ const API = '/api/v1'
 const SIM = 'SIM_Jardin_Nodo1'
 
 test.describe.configure({ mode: 'serial' })
+// estas pruebas cubren el esquema SVG (2D): el gemelo 3D tiene su propia suite en gemelo3d.spec.ts
+test.beforeEach(async ({ page }) => { await page.addInitScript(() => localStorage.setItem('jardin.twin.view', '2d')) })
 test.afterAll(async ({ request }) => {
   await request.post(`${API}/devices/${SIM}/commands`, { data: { comando: 'MODO_ILUMINACION', estado: 'AUTO' } })
   await request.post(`${API}/devices/${SIM}/simulator/scenario`, { data: { scenario: 'normal' } })

@@ -8,11 +8,12 @@
  *   · El GPIO sólo se muestra si está declarado en el inventario.
  */
 import { classifyDistance, type DistanceStatus } from '@/lib/rules'
-import type { DeviceStatus, InventoryItem, Quality, SensorKey } from '@/types/api'
+import type { DeviceStatus, InventoryItem, Mode, Quality, SensorKey } from '@/types/api'
 
 export type TwinComponentId =
   | 'planta' | 'sustrato' | 'tanque' | 'ultrasonico' | 'bomba' | 'manguera' | 'dht11' | 'ldr'
   | 'iluminacion' | 'leds' | 'buzzer' | 'esp32' | 'caja'
+  | 'rele' | 'base' | 'bandeja' | 'columna'
 
 export type TwinState = 'activo' | 'inactivo' | 'desconocido'
 
@@ -32,9 +33,24 @@ export interface TwinInfo {
   passive: boolean
 }
 
+/** Lecturas numéricas REPORTADAS (para indicadores visuales relativos). Todas `null` si no hay telemetría vigente. */
+export interface TwinReadings {
+  soilPct: number | null
+  distanceCm: number | null
+  tempC: number | null
+  airHumPct: number | null
+  lightPct: number | null
+  emergency: boolean
+  pumpMode: Mode | null
+  lightMode: Mode | null
+}
+
 export interface TwinModel {
   /** `true` si hay telemetría vigente: de lo contrario todo es «desconocido». */
   live: boolean
+  /** El dispositivo (o el laboratorio) es SIMULADO: no representa hardware real. */
+  simulated: boolean
+  readings: TwinReadings
   reason: string | null
   tank: { distanceCm: number | null; zone: DistanceStatus }
   led: 'VERDE' | 'AMARILLO' | 'ROJO' | null
@@ -86,7 +102,7 @@ export function buildTwinModel(status: DeviceStatus | undefined, inventory: Inve
   const bombaState = on(t?.bomba)
   const luzState = on(t?.iluminacion)
   const buzState = on(t?.buzzer)
-  const components: Record<TwinComponentId, TwinInfo> = {
+  const components = {
     planta: mk({ id: 'planta', name: 'Planta (representación conceptual)', role: 'Representa conceptualmente una matera con una planta sobre la bandeja. No es la especie real ni se evalúa su salud biológica.', state: 'desconocido', summary: 'Sin telemetría propia', passive: true,
       note: 'La humedad del suelo es un indicador relativo del sensor, no una evaluación de la planta.' }),
     sustrato: mk({ id: 'sustrato', name: 'Sensor de humedad del suelo (resistivo)', role: 'Mide la humedad relativa del sustrato a partir de un ADC de 12 bits.', state: live ? 'activo' : 'desconocido',
@@ -122,10 +138,26 @@ export function buildTwinModel(status: DeviceStatus | undefined, inventory: Inve
       note: status?.simulated ? 'Dispositivo SIMULADO: no es el hardware real.' : 'No se reportan RSSI, batería ni otras métricas de red.' }),
     caja: mk({ id: 'caja', name: 'Caja de circuitos', role: 'Caja impresa con tapa que aloja la ESP32 y el cableado; los LED y el buzzer van en su tapa. El módulo de relés de dos canales se conecta por fuera.', state: 'desconocido', summary: 'Sin telemetría propia', passive: true,
       note: 'Elemento físico de contexto. La ESP32 se dibuja «dentro» de la caja con un contorno punteado.' }),
-  }
+  } as Record<TwinComponentId, TwinInfo>
+
+  components.rele = mk({ id: 'rele', name: 'Módulo de relés (2 canales)', role: 'Módulo de dos relés que conmuta las cargas de potencia (bomba e iluminación) con las salidas de la ESP32. Va junto a la caja de circuitos, fuera de ella.', state: 'desconocido', summary: 'Sin telemetría propia', passive: true,
+    note: 'Elemento físico de contexto: el cableado exacto de sus canales no está confirmado en las fotografías. Los GPIO de mando son los de la bomba y la iluminación.' })
+  components.base = mk({ id: 'base', name: 'Base (placa impresa en 3D)', role: 'Placa rectangular gris claro que soporta todo el montaje; bajo las dos cajas traseras va una placa negra más pequeña.', state: 'desconocido', summary: 'Sin telemetría propia', passive: true,
+    note: 'Pieza estructural. Proporciones conceptuales: no son dimensiones medidas.' })
+  components.bandeja = mk({ id: 'bandeja', name: 'Bandeja de la matera', role: 'Bandeja abierta de paredes bajas, con un listón interior, que recibe la matera con la planta; el DHT11 se fija a su borde derecho.', state: 'desconocido', summary: 'Sin telemetría propia', passive: true,
+    note: 'Pieza estructural. Proporciones conceptuales: no son dimensiones medidas.' })
+  components.columna = mk({ id: 'columna', name: 'Columna y brazo superior', role: 'Columna gris con la esquina superior curva que pasa a un brazo horizontal con una ranura, proyectado sobre la bandeja. Sostiene la iluminación y guía la manguera.', state: 'desconocido', summary: 'Sin telemetría propia', passive: true,
+    note: 'Pieza estructural. En su soporte hay una pieza con un orificio redondo y cables con cinta: ahí se sitúa, de forma aproximada, la fotorresistencia.' })
 
   return {
-    live, reason, tank: { distanceCm: t?.distancia_tanque_cm ?? null, zone }, led, pumpOn, lightOn, buzzerOn,
+    live, simulated: status?.simulated ?? false,
+    readings: {
+      soilPct: live ? (t?.humedad_suelo ?? null) : null, distanceCm: live ? (t?.distancia_tanque_cm ?? null) : null,
+      tempC: live ? (t?.temperatura_ambiente ?? null) : null, airHumPct: live ? (t?.humedad_ambiente ?? null) : null,
+      lightPct: live ? (t?.iluminacion_pct ?? null) : null, emergency: live && !!t?.emergencia,
+      pumpMode: live ? (t?.modo_bomba ?? null) : null, lightMode: live ? (t?.modo_iluminacion ?? null) : null,
+    },
+    reason, tank: { distanceCm: t?.distancia_tanque_cm ?? null, zone }, led, pumpOn, lightOn, buzzerOn,
     online: status?.connection === 'ONLINE' && live, lastUpdate: status?.last_reference_at ?? status?.last_measurement_at ?? null, components,
   }
 }
