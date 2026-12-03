@@ -493,3 +493,155 @@ def test_el_registro_abierto_esta_cerrado_pero_el_login_con_contrasena_funciona(
     assert world["actors"]["viewer"].token, (
         "el inicio de sesión con contraseña sí debe funcionar (proveedor de correo activo)"
     )
+
+
+# --------------------------------------------------------------------------- bitácora de mantenimiento (migración 9)
+def _mant(tok: str, dev: str, **over: Any) -> httpx.Response:
+    args: dict[str, Any] = dict(
+        p_cod_dispositivo=dev,
+        p_cod_tipo_mantenimiento="LIMPIEZA",
+        p_desc_detalle="Limpieza del sensor de humedad",
+    )
+    args.update(over)
+    return rpc("fn_registrar_mantenimiento", tok, **args)
+
+
+def test_mantenimiento_observador_lee_pero_no_registra(world):
+    a, actors = world["a"], world["actors"]
+    r = _mant(actors["viewer"].token, a)
+    assert r.status_code in (401, 403) and "FORBIDDEN" in r.text, r.text
+    assert rest("view_api_mantenimiento", token=actors["viewer"].token).is_success
+
+
+def test_mantenimiento_operador_registra_y_solo_ve_su_dispositivo(world):
+    a, b, actors = world["a"], world["b"], world["actors"]
+    op, outsider = actors["operator"].token, actors["outsider"].token
+    r = _mant(op, a, p_cod_componente="suelo")
+    assert r.is_success, r.text
+    row = r.json()
+    assert row["cod_dispositivo"] == a and row["cod_tipo_mantenimiento"] == "LIMPIEZA"
+    assert row["es_anulado"] is False and row["es_simulado"] is True
+    assert "id_registrante" not in row  # no se exponen UUID de usuarios
+    # otro dispositivo: prohibido; un tercero no ve nada
+    assert _mant(op, b).status_code in (401, 403)
+    assert rest("view_api_mantenimiento", token=outsider).json() == []
+    seen = rest("view_api_mantenimiento", token=actors["viewer"].token).json()
+    assert row["id_mantenimiento"] in {m["id_mantenimiento"] for m in seen}
+
+
+def test_mantenimiento_validacion_en_el_servidor(world):
+    a, op = world["a"], world["actors"]["operator"].token
+    bad = [
+        dict(p_cod_tipo_mantenimiento="FORMATEAR"),
+        dict(p_desc_detalle="   "),
+        dict(p_desc_detalle="x" * 1001),
+        dict(p_fecha_realizado="2099-01-01T00:00:00Z"),
+        dict(p_fecha_realizado="2019-12-31T23:59:59Z"),
+        dict(p_cod_componente="no_existe"),
+        dict(p_cod_componente="x'; drop table core_schema.tbl_mantenimiento; --"),
+    ]
+    for over in bad:
+        r = _mant(op, a, **over)
+        assert r.status_code >= 400, (over, r.text)
+    for comp in ("tanque", "bomba", "distancia", None):
+        assert _mant(op, a, p_cod_componente=comp).is_success, comp
+    ok = _mant(op, a, p_fecha_realizado="2026-01-01T10:00:00Z")
+    assert ok.is_success and ok.json()["fecha_realizado"].startswith("2026-01-01T10:00:00")
+
+
+def test_mantenimiento_no_admite_escritura_directa(world):
+    a, actors = world["a"], world["actors"]
+    for role in ("operator", "admin"):
+        tok = actors[role].token
+        body = {"cod_dispositivo": a, "desc_detalle": "directo"}
+        assert (
+            rest("view_api_mantenimiento", token=tok, method="POST", body=body).status_code >= 400
+        )
+        assert rest("view_api_mantenimiento", token=tok, method="DELETE").status_code >= 400
+        assert (
+            rest(
+                "view_api_mantenimiento",
+                token=tok,
+                method="PATCH",
+                body={"desc_detalle": "x"},
+                params={"cod_dispositivo": f"eq.{a}"},
+            ).status_code
+            >= 400
+        )
+        # la tabla del núcleo no está expuesta por la API
+        r = rest("tbl_mantenimiento", token=tok, profile="core_schema")
+        assert r.status_code in (400, 401, 403, 404, 406), r.status_code
+    assert rest("view_api_mantenimiento", token=None).status_code in (401, 403)
+
+
+def test_mantenimiento_anulacion_y_roles(world):
+    a, actors = world["a"], world["actors"]
+    op, viewer, admin, outsider = (
+        actors[r].token for r in ("operator", "viewer", "admin", "outsider")
+    )
+    mine = _mant(op, a).json()["id_mantenimiento"]
+    # el observador no puede anular; un ajeno no puede ni saber que existe
+    r = rpc("fn_anular_mantenimiento", viewer, p_id_mantenimiento=mine, p_motivo="x")
+    assert r.status_code in (401, 403) and "FORBIDDEN" in r.text, r.text
+    r = rpc("fn_anular_mantenimiento", outsider, p_id_mantenimiento=mine, p_motivo="x")
+    assert r.status_code == 404 or "NOT_FOUND" in r.text, r.text
+    # motivo obligatorio
+    assert (
+        rpc("fn_anular_mantenimiento", op, p_id_mantenimiento=mine, p_motivo="  ").status_code
+        >= 400
+    )
+    # el autor anula; una segunda anulación se rechaza
+    done = rpc(
+        "fn_anular_mantenimiento", op, p_id_mantenimiento=mine, p_motivo="Registro duplicado"
+    )
+    assert done.is_success and done.json()["es_anulado"] is True
+    assert done.json()["desc_motivo_anulacion"] == "Registro duplicado"
+    assert (
+        rpc("fn_anular_mantenimiento", op, p_id_mantenimiento=mine, p_motivo="otra vez").status_code
+        >= 400
+    )
+    # el registro sigue existiendo (append-only) y el administrador puede anular el de otro
+    still = rest("view_api_mantenimiento", token=viewer, params={"id_mantenimiento": f"eq.{mine}"})
+    assert still.json()[0]["es_anulado"] is True
+    other = _mant(op, a).json()["id_mantenimiento"]
+    assert rpc(
+        "fn_anular_mantenimiento", admin, p_id_mantenimiento=other, p_motivo="Revisión"
+    ).is_success
+
+
+def test_mantenimiento_es_inmutable_incluso_para_el_propietario_de_la_base(world):
+    a, op = world["a"], world["actors"]["operator"].token
+    mid = _mant(op, a).json()["id_mantenimiento"]
+    res = subprocess.run(
+        [
+            "docker", "exec", "-i", DB_CONTAINER, "psql", "-U", "postgres", "-d", "postgres", "-At", "-c",
+            f"update core_schema.tbl_mantenimiento set desc_detalle = 'alterado' where id_mantenimiento = {mid}",
+        ],
+        capture_output=True, text=True, timeout=30,
+    )  # fmt: skip
+    assert res.returncode != 0 and "MANTENIMIENTO_SOLO_ANULABLE" in res.stderr, res.stderr
+    assert (
+        sql(
+            f"select desc_detalle from core_schema.tbl_mantenimiento where id_mantenimiento = {mid}"
+        )
+        == "Limpieza del sensor de humedad"
+    )
+
+
+def test_mantenimiento_deja_rastro_de_auditoria_y_catalogo_legible(world):
+    a, op = world["a"], world["actors"]["operator"]
+    n = sql(
+        "select count(*) from core_schema.tbl_auditoria au "
+        "join core_schema.tbl_dispositivo d using (id_dispositivo) "
+        f"where d.cod_dispositivo = '{a}' and au.id_tipo_accion_auditoria in (7, 8)"
+    )
+    assert int(n) >= 3
+    types = rest("view_api_tipo_mantenimiento", token=op.token).json()
+    assert {t["cod_tipo_mantenimiento"] for t in types} >= {"CALIBRACION", "RECARGA_TANQUE", "OTRO"}
+
+
+def test_mantenimiento_limite_de_frecuencia(world):
+    a, op = world["a"], world["actors"]["operator"].token
+    codes = [_mant(op, a).status_code for _ in range(66)]
+    assert any(c >= 400 for c in codes), "debe aplicarse el límite de 60 registros por hora"
+    assert codes.index(next(c for c in codes if c >= 400)) >= 40
