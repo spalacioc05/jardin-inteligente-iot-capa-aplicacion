@@ -1,8 +1,9 @@
 import {
-  type LucideIcon, Activity, Bell, Boxes, ChartLine, Cpu, FileText, FlaskConical, LayoutDashboard, LogOut, Menu, Moon, Power, Settings2, Sparkles, History, Stethoscope, Sun, Wrench, X,
+  type LucideIcon, Activity, Bell, BellRing, Boxes, ChartLine, Cpu, FileText, FlaskConical, LayoutDashboard, LogOut, Menu, Moon, Power, Settings2, Sparkles, History, Stethoscope, Sun, Wrench, X,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { useNotifications } from '@/features/notifications/useNotifications'
 import { Brand } from '@/components/Logo'
 import { ConnectionPill, DataOriginBadge, LiveDot, SimulationBanner } from '@/components/status'
 import { Button } from '@/components/ui/button'
@@ -37,6 +38,7 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
   ] },
   { title: 'Gestión', items: [
     { to: '/alertas', label: 'Alertas y eventos', icon: Bell },
+    { to: '/notificaciones', label: 'Notificaciones', icon: BellRing },
     { to: '/mantenimiento', label: 'Mantenimiento', icon: Wrench },
     { to: '/informes', label: 'Informes', icon: FileText },
     { to: '/dispositivos', label: 'Dispositivos', icon: Cpu },
@@ -105,6 +107,7 @@ export function AppLayout() {
   const { theme, toggle } = useTheme()
   const { principal, logout } = useAuth()
   const qc = useQueryClient()
+  const { pending } = useNotifications()
 
   useEffect(() => setOpen(false), [loc.pathname])
   useEffect(() => {
@@ -155,6 +158,11 @@ export function AppLayout() {
                 <LiveDot on={rt === 'open'} />
                 {rt === 'open' ? 'En vivo' : rt === 'connecting' ? 'Conectando…' : 'Sin conexión en vivo'}
               </span>
+              <Link to="/notificaciones" className="relative inline-flex size-9 items-center justify-center rounded-xl text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
+                aria-label={pending.length ? `Notificaciones: ${pending.length} sin reconocer` : 'Notificaciones'} data-testid="notif-bell">
+                <Bell className="size-[18px]" aria-hidden />
+                {pending.length > 0 && <span className="absolute -right-0.5 -top-0.5 grid min-w-4 place-items-center rounded-full bg-danger px-1 text-[10px] font-semibold leading-4 text-white" data-testid="notif-count">{pending.length > 9 ? '9+' : pending.length}</span>}
+              </Link>
               <Button variant="ghost" size="icon" onClick={toggle} aria-label={theme === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}>
                 {theme === 'dark' ? <Sun className="size-[18px]" /> : <Moon className="size-[18px]" />}
               </Button>

@@ -24,6 +24,7 @@ const TwinPage = lazy(() => import('@/features/twin/TwinPage'))
 const IntelligencePage = lazy(() => import('@/features/intelligence/IntelligencePage'))
 const DiagnosticsPage = lazy(() => import('@/features/diagnostics/DiagnosticsPage'))
 const ReportsPage = lazy(() => import('@/features/reports/ReportsPage'))
+const NotificationsPage = lazy(() => import('@/features/notifications/NotificationsPage'))
 const TimelinePage = lazy(() => import('@/features/timeline/TimelinePage'))
 const MaintenancePage = lazy(() => import('@/features/maintenance/MaintenancePage'))
 const LabPage = lazy(() => import('@/features/lab/LabPage'))
@@ -49,6 +50,7 @@ export const routes = [
       { path: 'linea-de-tiempo', element: lazyEl(<TimelinePage />) },
       { path: 'diagnostico', element: lazyEl(<DiagnosticsPage />) },
       { path: 'laboratorio', element: lazyEl(<LabPage />) },
+      { path: 'notificaciones', element: lazyEl(<NotificationsPage />) },
       { path: 'informes', element: lazyEl(<ReportsPage />) },
       { path: 'mantenimiento', element: lazyEl(<MaintenancePage />) },
       { path: 'monitoreo', element: lazyEl(<MonitoringPage />) },

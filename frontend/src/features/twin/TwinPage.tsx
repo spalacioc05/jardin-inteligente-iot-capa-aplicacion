@@ -54,6 +54,7 @@ export default function TwinPage() {
               <li>Cono de luz: iluminación reportada encendida</li>
               <li>Ondas: comunicación activa con datos vigentes</li>
             </ul>
+            <p className="mt-2 text-xs text-ink-2" data-testid="twin-basis">Disposición basada en fotografías del montaje. Se muestra el montaje terminado: las cajas van cerradas (en la foto una está abierta por el cableado) y la matera con la planta, que aún no aparece en las fotos, es conceptual, como la bomba (dentro del tanque) y la ESP32 (dentro de la caja); la ubicación exacta de la fotorresistencia y de la iluminación está pendiente de confirmar.</p>
             {simulated && <p className="mt-2 text-xs text-sim">Escena alimentada por un dispositivo SIMULADO: no representa el hardware real.</p>}
           </CardBody>
         </Card>

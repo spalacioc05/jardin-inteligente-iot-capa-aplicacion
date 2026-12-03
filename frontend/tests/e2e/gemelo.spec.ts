@@ -23,7 +23,8 @@ test('emergencia del tanque: el gemelo enciende el LED rojo y el buzzer, y el ce
   await expect(page.getByTestId('twin-info')).toContainText('Sonando (reportado)')
   await expect(page.getByTestId('twin-svg')).toHaveAttribute('data-live', 'true')
   // el tanque no muestra un porcentaje de llenado inventado
-  await page.getByTestId('twin-tanque').click()
+  // el centro del grupo del tanque lo cubre el ultrasónico (apilado encima): se activa el propio grupo
+  await page.getByTestId('twin-tanque').dispatchEvent('click')
   await expect(page.getByTestId('twin-info')).toContainText('No hay calibración geométrica')
 
   await page.goto('/inteligencia')
