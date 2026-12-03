@@ -1,5 +1,5 @@
 import {
-  type LucideIcon, Activity, Bell, Boxes, ChartLine, Cpu, FlaskConical, LayoutDashboard, LogOut, Menu, Moon, Power, Settings2, Sparkles, Stethoscope, Sun, X,
+  type LucideIcon, Activity, Bell, Boxes, ChartLine, Cpu, FileText, FlaskConical, LayoutDashboard, LogOut, Menu, Moon, Power, Settings2, Sparkles, Stethoscope, Sun, X,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
@@ -36,6 +36,7 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
   ] },
   { title: 'Gestión', items: [
     { to: '/alertas', label: 'Alertas y eventos', icon: Bell },
+    { to: '/informes', label: 'Informes', icon: FileText },
     { to: '/dispositivos', label: 'Dispositivos', icon: Cpu },
   ] },
 ]
@@ -111,9 +112,9 @@ export function AppLayout() {
   const simulated = status.data?.simulated ?? selected?.simulated ?? false
 
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[260px_1fr]">
+    <div className="jd-print-root min-h-dvh lg:grid lg:grid-cols-[260px_1fr]">
       <a href="#contenido" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2 focus:shadow-lg">Saltar al contenido</a>
-      <aside className="hidden lg:block">
+      <aside className="jd-no-print hidden lg:block">
         <div className="sticky top-0 h-dvh"><Sidebar /></div>
       </aside>
 
@@ -128,7 +129,7 @@ export function AppLayout() {
       )}
 
       <div className="flex min-w-0 flex-col">
-        <header className="sticky top-0 z-30 border-b border-line bg-bg/85 backdrop-blur">
+        <header className="jd-no-print sticky top-0 z-30 border-b border-line bg-bg/85 backdrop-blur">
           <div className="flex items-center gap-2 px-4 py-2.5 sm:gap-3 sm:px-6">
             <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setOpen(true)} aria-label="Abrir menú"><Menu className="size-5" /></Button>
             <div className="min-w-0 flex-1">
@@ -162,7 +163,7 @@ export function AppLayout() {
           </div>
         </header>
         {principal?.local_demo && (
-          <div className="flex items-center gap-2 border-t border-line bg-warn-soft px-4 py-1.5 text-xs text-warn sm:px-6" data-testid="local-demo-banner">
+          <div className="jd-no-print flex items-center gap-2 border-t border-line bg-warn-soft px-4 py-1.5 text-xs text-warn sm:px-6" data-testid="local-demo-banner">
             <AlertTriangle className="size-3.5 shrink-0" aria-hidden />
             Modo local de demostración: sin autenticación, accesible sólo desde este equipo (localhost).
           </div>

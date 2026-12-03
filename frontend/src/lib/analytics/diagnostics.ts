@@ -3,6 +3,9 @@
  *  Opera sobre la telemetría ya almacenada (ventana acotada, un solo origen) y declara en cada hallazgo qué midió
  *  y qué NO puede afirmar. Los umbrales son heurísticas documentadas, no normas del fabricante.
  *
+ *  Con menos de `MIN_ROWS` mensajes no hay base para afirmar que los datos están «bien»: el veredicto es «sin datos
+ *  suficientes» (un fallo evidente sí se sigue informando).
+ *
  *  Definiciones:
  *   · Cadencia: mediana del intervalo entre mensajes consecutivos de una misma sesión de arranque.
  *   · Hueco: intervalo > max(30 s, 4 × cadencia) entre mensajes consecutivos de una misma sesión.
@@ -15,6 +18,9 @@
  *   · Salto brusco: variación entre mensajes consecutivos (sin hueco) superior al umbral del sensor.
  */
 import type { SensorKey, Telemetry } from '@/types/api'
+
+/** Mensajes mínimos para declarar «sin hallazgos». */
+export const MIN_ROWS = 10
 
 export type Verdict = 'ok' | 'atencion' | 'fallo' | 'sin_datos'
 export type FindingSeverity = 'critical' | 'warning' | 'info'
@@ -252,6 +258,11 @@ export function diagnose(input: Telemetry[], o: DiagnosticsOptions): Diagnostics
   for (const s of sensors) {
     verdict = worst(verdict, s.verdict)
     if (s.verdict !== 'ok' && s.verdict !== 'sin_datos') findings.push({ id: `D-SENS-${s.key}`, severity: s.verdict === 'fallo' ? 'critical' : 'warning', title: `${s.label}: ${s.verdict === 'fallo' ? 'fallo' : 'requiere atención'}`, detail: s.reasons.join(' ') })
+  }
+  if (rows.length < MIN_ROWS) {
+    findings.push({ id: 'D-DATOS-01', severity: 'info', title: 'Pocos mensajes para diagnosticar', detail: `Hay ${rows.length} mensaje(s); se necesitan al menos ${MIN_ROWS} para afirmar que los datos están en buen estado. Un fallo evidente se informa igualmente.` })
+    if (verdict === 'ok') verdict = 'sin_datos'
+    for (const s of sensors) if (s.verdict === 'ok') s.verdict = 'sin_datos'
   }
   const sev: Record<FindingSeverity, number> = { critical: 0, warning: 1, info: 2 }
   findings.sort((a, b) => sev[a.severity] - sev[b.severity] || a.id.localeCompare(b.id))

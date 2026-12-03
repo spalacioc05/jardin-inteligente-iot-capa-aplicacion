@@ -17,11 +17,12 @@ test('un fallo del ultrasónico se atribuye al sensor de distancia y no a los de
   // el simulador emite al cambiar el estado y luego cada 5 s: se espera a tener lecturas inválidas
   await expect(async () => {
     await page.reload()
-    await expect(page.getByTestId('sensor-distancia')).not.toHaveAttribute('data-verdict', 'ok')
+    await expect(page.getByTestId('sensor-distancia')).toHaveAttribute('data-verdict', /^(fallo|atencion)$/, { timeout: 1_500 })
   }).toPass({ timeout: 30_000, intervals: [2_000] })
 
-  await expect(page.getByTestId('sensor-suelo')).toHaveAttribute('data-verdict', 'ok')
-  await expect(page.getByTestId('sensor-luz')).toHaveAttribute('data-verdict', 'ok')
+  // con pocos mensajes los sensores sanos quedan en «sin datos suficientes»; lo esencial es que no se acusa a los demás
+  await expect(page.getByTestId('sensor-suelo')).not.toHaveAttribute('data-verdict', 'fallo')
+  await expect(page.getByTestId('sensor-luz')).not.toHaveAttribute('data-verdict', 'fallo')
   await expect(page.getByTestId('finding-D-SENS-distancia')).toBeVisible()
   await expect(page.getByTestId('diag-verdict')).not.toHaveAttribute('data-verdict', 'ok')
   await expect(page.getByTestId('sensor-distancia')).toContainText('lectura válida')

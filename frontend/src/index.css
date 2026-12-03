@@ -192,3 +192,51 @@
   .twin-glow { animation: twin-pulse 1.8s ease-in-out infinite; }
   .twin-spin { transform-box: fill-box; transform-origin: center; animation: twin-spin 1s linear infinite; }
 }
+
+/* ---- Informes: paleta clara propia (también al imprimir desde el tema oscuro) y reglas de impresión ---- */
+.jd-report {
+  --jd-bg: #ffffff;
+  --jd-surface: #ffffff;
+  --jd-surface-2: #f1f5f0;
+  --jd-ink: #17251b;
+  --jd-ink-2: #475569;
+  --jd-border: #d5ddd8;
+  --jd-green-700: #166534;
+  --jd-warn: #b45309;
+  --jd-danger: #b91c1c;
+  --jd-sim: #6d28d9;
+  --jd-sim-bg: #f3edff;
+  background: var(--jd-surface);
+  color: var(--jd-ink);
+  color-scheme: light;
+}
+
+@media print {
+  @page {
+    margin: 14mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+  .jd-no-print,
+  [aria-live='polite'] {
+    display: none !important;
+  }
+  .jd-print-root {
+    display: block !important;
+  }
+  main#contenido {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+  .jd-report {
+    border: none !important;
+    max-width: none !important;
+    padding: 0 !important;
+  }
+  .jd-report section,
+  .jd-report li {
+    break-inside: avoid;
+  }
+}

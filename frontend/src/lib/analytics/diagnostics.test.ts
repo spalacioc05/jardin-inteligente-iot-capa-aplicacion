@@ -155,6 +155,23 @@ describe('diagnóstico de calidad de datos', () => {
     expect(r.findings.some((f) => f.id === 'D-HORA-02')).toBe(true)
   })
 
+  it('con menos de 10 mensajes no declara «sin hallazgos»: avisa de que no hay base suficiente', () => {
+    const few = series(5)
+    const r = diagnose(few, { nowMs: now(few) })
+    expect(r.verdict).toBe('sin_datos')
+    expect(r.sensors.every((s) => s.verdict === 'sin_datos')).toBe(true)
+    expect(r.findings.map((f) => f.id)).toContain('D-DATOS-01')
+    const enough = series(10)
+    expect(diagnose(enough, { nowMs: now(enough) }).verdict).toBe('ok')
+  })
+
+  it('con pocos mensajes un fallo evidente sigue informándose', () => {
+    const few = series(6, { over: () => ({ distancia_tanque_cm: null, calidad: { suelo: 'OK', distancia: 'SIN_DATO', luz: 'OK', temperatura: 'OK', humedad_aire: 'OK' } }) })
+    const r = diagnose(few, { nowMs: now(few) })
+    expect(r.verdict).toBe('fallo')
+    expect(r.sensors.find((s) => s.key === 'distancia')?.verdict).toBe('fallo')
+  })
+
   it('ventana vacía: «sin datos», sin afirmar nada de los sensores', () => {
     const r = diagnose([], { nowMs: T0 })
     expect(r.verdict).toBe('sin_datos')
