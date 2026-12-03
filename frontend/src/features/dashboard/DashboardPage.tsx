@@ -22,6 +22,7 @@ import { useConfig, useEvents, useLive, useSoilThreshold, useStatus, useSystem }
 import { service } from '@/services'
 import { useToast } from '@/hooks/useToast'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { OperationsPanel } from './OperationsPanel'
 import { errorMessage } from '@/services/http'
 import { TIMESTAMP_SOURCE_LABEL } from '@/types/api'
 
@@ -122,6 +123,8 @@ export function DashboardPage() {
           )}
         </Card>
       </section>
+
+      <OperationsPanel />
 
       {/* Cinco variables medidas */}
       <section aria-label="Variables medidas" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">

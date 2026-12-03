@@ -60,3 +60,15 @@ test('operación normal: nivel seguro y etiqueta SIMULADO permanente; predicció
   expect(['ok', 'muestras_insuficientes', 'ventana_corta', 'sin_tendencia_descendente', 'fuera_de_horizonte', 'ya_bajo_umbral', 'datos_antiguos']).toContain(await pred.getAttribute('data-status'))
   await expect(page.getByTestId('water-kpis')).toContainText('no es una medición')
 })
+
+test('el Resumen integra el gemelo compacto y la inteligencia en vivo, y navega al detalle', async ({ page, request }) => {
+  await scenario(request, 'emergencia_tanque')
+  await page.goto('/')
+  const panel = page.getByTestId('operations-panel')
+  await expect(panel).toBeVisible()
+  await expect(panel.getByTestId('twin-svg')).toHaveAttribute('data-live', 'true', { timeout: 15_000 })
+  await expect(panel.getByTestId('twin-led-ROJO')).toHaveAttribute('data-lit', 'true')
+  await expect(panel.getByTestId('ops-rec-R-TANQUE-02')).toContainText('Crítica')
+  await panel.getByTestId('twin-buzzer').click()
+  await expect(page).toHaveURL(/\/gemelo$/)
+})
