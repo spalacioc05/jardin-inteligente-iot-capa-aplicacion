@@ -50,7 +50,7 @@ export const LastUpdate = ({ iso }: { iso: string | null | undefined }) => <span
 
 export function SimulationBanner() {
   return (
-    <div role="note" data-testid="sim-banner" className="flex items-center gap-2 border-b border-line bg-sim-soft px-4 py-2 text-sm text-sim sm:px-6">
+    <div role="note" data-testid="sim-banner" className="jd-no-print flex items-center gap-2 border-b border-line bg-sim-soft px-4 py-2 text-sm text-sim sm:px-6">
       <FlaskConical className="size-4 shrink-0" aria-hidden />
       <p><strong className="font-semibold">Simulación.</strong> Estos datos los genera el simulador de software: no provienen del montaje físico ni son evidencia experimental.</p>
     </div>

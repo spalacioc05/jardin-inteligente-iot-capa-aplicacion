@@ -18,6 +18,9 @@ const PAGES: Array<[string, string]> = [
   ['/mantenimiento', 'Bitácora de mantenimiento'],
   ['/linea-de-tiempo', 'Línea de tiempo'],
   ['/notificaciones', 'Notificaciones'],
+  ['/analisis', 'Análisis histórico avanzado'],
+  ['/riego', 'Análisis de riego'],
+  ['/sostenibilidad', 'Sostenibilidad'],
 ]
 
 function collectErrors(page: Page): string[] {
@@ -95,7 +98,7 @@ test('la exportación CSV usa las tres fechas y la identidad del mensaje', async
 })
 
 test('capturas en escritorio, tableta y móvil (claro y oscuro)', async ({ page }) => {
-  test.setTimeout(150_000) // 7 pantallas × 3 tamaños × 2 temas
+  test.setTimeout(300_000) // 13 pantallas × 3 tamaños × 2 temas
   const sizes = { escritorio: [1440, 900], tableta: [820, 1180], movil: [390, 844] } as const
   const shots: Array<[string, string]> = [
     ['/', 'resumen'],
@@ -108,6 +111,9 @@ test('capturas en escritorio, tableta y móvil (claro y oscuro)', async ({ page 
     ['/mantenimiento', 'mantenimiento'],
     ['/linea-de-tiempo', 'linea-de-tiempo'],
     ['/notificaciones', 'notificaciones'],
+    ['/analisis', 'analisis'],
+    ['/riego', 'riego'],
+    ['/sostenibilidad', 'sostenibilidad'],
   ]
   for (const [name, [w, h]] of Object.entries(sizes)) {
     await page.setViewportSize({ width: w, height: h })

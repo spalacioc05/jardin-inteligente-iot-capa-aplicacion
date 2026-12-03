@@ -193,6 +193,28 @@
   .twin-spin { transform-box: fill-box; transform-origin: center; animation: twin-spin 1s linear infinite; }
 }
 
+/* ---- Gemelo digital 3D (visor con Three.js) ---- */
+.twin3d canvas { display: block; outline: none; }
+.twin3d canvas:focus-visible { outline: 2px solid var(--jd-ring); outline-offset: -2px; }
+.twin3d > div:nth-child(2) { background: radial-gradient(120% 90% at 50% 18%, color-mix(in srgb, var(--jd-surface) 94%, var(--jd-green-500)) 0%, var(--jd-surface-2) 62%, color-mix(in srgb, var(--jd-surface-2) 82%, var(--jd-ink)) 100%); }
+.twin3d-label {
+  display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; cursor: pointer;
+  min-height: 22px; padding: 2px 8px; border-radius: 999px; font: 600 11px/1.2 var(--font-sans, 'Geist Variable', system-ui, sans-serif);
+  color: var(--jd-ink); background: color-mix(in srgb, var(--jd-surface) 88%, transparent); border: 1px solid var(--jd-border);
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.18); backdrop-filter: blur(4px); transform: translateY(-14px);
+}
+.twin3d-label:hover, .twin3d-label:focus-visible { border-color: var(--jd-green-500); outline: none; }
+.twin3d-label[data-selected='true'] { background: var(--jd-green-500); border-color: var(--jd-green-500); color: #06210f; }
+.twin3d-label[data-state='desconocido'] .twin3d-label-value { color: var(--jd-warn); }
+.twin3d-label-value { font-weight: 500; color: var(--jd-ink-2); font-variant-numeric: tabular-nums; }
+.twin3d-label[data-selected='true'] .twin3d-label-value { color: #06210f; }
+.twin3d-ruler-label { font: 600 10px/1 var(--font-sans, system-ui, sans-serif); color: var(--jd-ink-2); white-space: nowrap; text-shadow: 0 0 4px var(--jd-surface); }
+@media (max-width: 640px) {
+  .twin3d-label { padding: 1px 6px; font-size: 10px; min-height: 20px; }
+  .twin3d-label-value { display: none; }
+  .twin3d-ruler-label { display: none; }
+}
+
 /* ---- Informes: paleta clara propia (también al imprimir desde el tema oscuro) y reglas de impresión ---- */
 .jd-report {
   --jd-bg: #ffffff;
@@ -214,6 +236,10 @@
 @media print {
   @page {
     margin: 14mm;
+  }
+  /* sin esto, desde el tema oscuro Chromium pinta los márgenes de la página con el lienzo oscuro */
+  :root {
+    color-scheme: light !important;
   }
   html,
   body {

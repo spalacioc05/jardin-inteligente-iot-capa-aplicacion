@@ -9,7 +9,8 @@ Regla transversal: datos **reales y simulados nunca se mezclan** (las funciones 
 ```mermaid
 flowchart TB
   subgraph Fuentes
-    TEL[(Telemetría reciente<br/>≤ 500 filas · 2 h)]
+    TEL[(Telemetría cruda<br/>paginada · ventana 2–48 h · tope declarado)]
+    AGG[(Series agregadas<br/>≤ 5000 puntos · SQLite y Supabase)]
     EVT[(Eventos)]
     CMD[(Órdenes)]
     MNT[(Bitácora de mantenimiento)]
@@ -19,6 +20,11 @@ flowchart TB
   SAM --> PRD[prediction.ts]
   CYC & PRD --> REC[recommendations.ts]
   TEL --> DIA[diagnostics.ts]
+  AGG --> HIS[history.ts<br/>calor · dispersión · correlación · períodos · cobertura]
+  EVT --> IRR[irrigation.ts<br/>ciclos desde PUMP_START/STOP]
+  IRR & AGG --> SUS[sustainability.ts<br/>agua nominal diaria y semanal]
+  CMD & TEL --> CTL[controlState.ts<br/>solicitado vs reportado · capacidad del adaptador]
+  ENG --> EXP[experiments.ts<br/>comparar y exportar]
   EVT & CMD & MNT & CYC & SAM --> TLN[timeline.ts<br/>¿Por qué ocurrió esto?]
   EVT --> NOT[notifications.ts]
   CYC & WAT & REC & DIA & PRD --> RPT[report.ts<br/>JSON · CSV · impresión/PDF]
@@ -31,6 +37,9 @@ flowchart TB
 | Resumen (centro de operaciones) | `/` | estado + inteligencia en vivo + gemelo compacto |
 | Gemelo digital | `/gemelo` | estado **reportado** por el dispositivo (tiempo real) |
 | Centro de inteligencia | `/inteligencia` | ciclos, agua, predicción, recomendaciones |
+| Análisis avanzado | `/analisis` | series agregadas (mapa de calor, dispersión, correlación, períodos, cobertura) |
+| Análisis de riego | `/riego` | eventos de bomba (paginados) + humedad agregada |
+| Sostenibilidad | `/sostenibilidad` | ciclos nominales diarios/semanales + cobertura |
 | Línea de tiempo | `/linea-de-tiempo` | eventos + órdenes + ciclos + mantenimientos |
 | Diagnóstico de datos | `/diagnostico` | calidad de la telemetría |
 | Laboratorio virtual | `/laboratorio` | simulación local, sin escribir en el backend |
@@ -103,6 +112,42 @@ vistas `security_invoker`, RPC `fn_registrar_mantenimiento` / `fn_anular_manteni
 (Alembic `0002`, trigger de sólo anulación, mismas validaciones en `maintenance_service.py`). Operador/administrador registran; anula el administrador o quien lo registró.
 No contiene mediciones y **no se sincroniza** entre SQLite y Supabase (registros independientes).
 
+## Históricos largos sin el tope de 500 filas / 2 h
+
+El tope anterior se retiró con **consultas acotadas**, no descargando todo:
+
+* **Series agregadas**: `GET /devices/{id}/telemetry/series` acepta `bucket_s` (≥ 10 s, ≤ 5000 puntos; si no, `422 TOO_MANY_POINTS` con el intervalo mínimo). Es el mismo contrato que
+  `fn_agregar_telemetria` de Supabase (sin migración nueva): el frontend pide `bucketS` y `chooseBucketS` elige el menor intervalo estándar con ≤ 2500 puntos (≤ 1 h de resolución hasta 90 días).
+* **Telemetría cruda paginada** (`rangeFetch.ts`): páginas de 1000 filas (límite del backend local y de PostgREST), páginas en paralelo (≤ 4) y **tope declarado de 20 000 filas**; si se alcanza,
+  la pantalla y el informe lo dicen (`truncated`). Inteligencia, Diagnóstico e Informes ofrecen ventana de 2, 6, 24 o 48 h.
+* **Eventos de bomba paginados** (200 por página, tope 5000) para los ciclos de rangos largos.
+* Para períodos mayores se usan las páginas de Análisis (agregados), no filas crudas: los E2E comprueban que **no** se piden filas crudas.
+
+## Análisis avanzado (`/analisis`)
+
+Mapa de calor por **hora local de Bogotá (UTC−5) × día de la semana o fecha** (promedio ponderado por muestras; las celdas sin datos van rayadas, no a cero), dispersión con recta de ajuste y R²,
+matriz de correlación de Pearson (N/D con < 3 pares o variable constante; «no implica causalidad»), comparación contra el período anterior o la misma ventana de la semana anterior
+(diferencias en pp para indicadores relativos) y **cobertura temporal por presencia** (sin suponer una cadencia fija; huecos mayores y mapa de presencia por hora).
+
+## Análisis de riego (`/riego`) y sostenibilidad (`/sostenibilidad`)
+
+Los ciclos se arman con eventos `PUMP_START`/`PUMP_STOP`; la duración sale de `details.duration_s` del `PUMP_STOP` (derivada de marcas de tiempo, ± un intervalo de muestreo). Arranques sin parada y
+paradas sin duración se cuentan aparte y **no suman litros**. Se muestran frecuencia diaria (con días en cero), distribución de duraciones (mín., mediana, P90, máx.), comparación con el período anterior, duración de cada
+ciclo y la **variación de humedad** antes/después de cada ciclo con la resolución del intervalo declarada (con intervalos largos es tendencia, no efecto de un ciclo).
+Sostenibilidad suma litros **nominales** (240 L/h, no medidos) por día y por semana (lunes–domingo, semanas parciales marcadas), con **cobertura** (telemetría presente, ciclos con duración, huecos) y una lista fija de **limitaciones**;
+no afirma ahorro porque no hay línea base comparable.
+
+## Control manual
+
+Cada actuador separa lo **solicitado** (última orden) de lo **reportado** por el dispositivo, con la fase (esperando confirmación, confirmada, rechazada, expirada, estado distinto); sin telemetría es «Desconocido».
+Cada botón deshabilitado explica sus motivos (permiso, conexión, tanque, suelo, modo, reposo). El riego exige un diálogo de confirmación (dispositivo, duración, agua nominal, rótulo SIMULADO).
+El panel de **capacidad del adaptador** sale del código de cada adaptador: RainMaker no cambia el modo ni confirma ejecución (sólo por coincidencia del parámetro reportado); HTTP y MQTT esperan el acuse de la ESP32; ninguno tiene validación con hardware real.
+
+## Laboratorio: experimentos
+
+Hasta 6 ejecuciones guardadas **sólo en memoria** (se pierden al cerrar la pestaña), comparables aunque cambie el escenario, con superposición de trazas, parámetros distintos explicados y exportación CSV/JSON
+(`origen=laboratorio_virtual`, `simulado=true` en cada fila). El módulo sigue sin importar servicios ni hooks de datos (lo verifica un test estático).
+
 ## Evidencia de pruebas (ejecutadas el 3 dic 2026)
 
 | Suite | Resultado |
@@ -115,8 +160,10 @@ No contiene mediciones y **no se sincroniza** entre SQLite y Supabase (registros
 ## Limitaciones
 
 * Nada se ha probado contra el **hardware real**: todo lo que "sigue al dispositivo" se verificó con el simulador y el mismo canal de datos (adaptadores → tiempo real).
-* Análisis limitado a ≤ 500 filas / 2 h de telemetría reciente.
+* Las analíticas sobre telemetría cruda cubren 2–48 h con tope de 20 000 filas (declarado en pantalla); los períodos largos usan agregados (promedios por intervalo) y no permiten re-muestrear por debajo del intervalo elegido.
+* La paginación por desplazamiento puede repetir u omitir filas si llegan datos nuevos mientras se pagina (el análisis de ventanas se vuelve a calcular cada 30–120 s).
+* La variación de humedad por ciclo tiene la resolución del intervalo agregado (≥ 30 s): no es una medición instantánea.
 * La migración 9 **no está aplicada en Supabase Cloud** (ver README, «Despliegue de la migración 9»).
 * Humedad del suelo y luz son indicadores **relativos**; la distancia ultrasónica no equivale a porcentaje de llenado.
 * No hay prueba automática de autorización contra Cloud; la local usa PostgreSQL 15.
-* Pendiente (no implementado): históricos avanzados (mapa de calor, dispersión, correlaciones), visualizaciones de ciclos (distribución, frecuencia diaria), consumo nominal diario/semanal, mejoras de UX del control manual y clima opcional.
+* Pendiente: integración de clima (opcional, no implementada).

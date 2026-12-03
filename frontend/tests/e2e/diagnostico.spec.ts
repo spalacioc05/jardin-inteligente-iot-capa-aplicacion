@@ -25,5 +25,6 @@ test('un fallo del ultrasónico se atribuye al sensor de distancia y no a los de
   await expect(page.getByTestId('sensor-luz')).not.toHaveAttribute('data-verdict', 'fallo')
   await expect(page.getByTestId('finding-D-SENS-distancia')).toBeVisible()
   await expect(page.getByTestId('diag-verdict')).not.toHaveAttribute('data-verdict', 'ok')
-  await expect(page.getByTestId('sensor-distancia')).toContainText('lectura válida')
+  // con la ventana completa (ya no recortada a 500 filas) el fallo puede ser parcial: «89 % de lecturas válidas» o «Ninguna lectura válida»
+  await expect(page.getByTestId('sensor-distancia')).toContainText(/lecturas? válidas?/)
 })
