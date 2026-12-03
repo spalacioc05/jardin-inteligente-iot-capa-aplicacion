@@ -69,6 +69,9 @@ export const useQualityErrors = (id: string | undefined, pageSize = 10) =>
     refetchInterval: 30_000,
   })
 
+export const useInventory = (id: string | undefined) =>
+  useQuery({ queryKey: ['inventory', id], queryFn: () => service.getInventory(id!), enabled: !!id, staleTime: 5 * 60_000 })
+
 export const useQualitySummary = (id: string | undefined) =>
   useQuery({
     queryKey: ['quality-summary', id],

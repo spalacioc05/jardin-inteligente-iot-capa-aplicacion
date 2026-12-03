@@ -43,7 +43,7 @@ describe('DashboardPage', () => {
     vi.mocked(svc.listDevices).mockResolvedValue([device({ id: 'ESP32_Jardin_Nodo1', simulated: false, adapter: 'mqtt' })])
     vi.mocked(svc.getStatus).mockResolvedValue({ ...status({ simulated: false, adapter: 'mqtt', device_id: 'ESP32_Jardin_Nodo1' }), telemetry: telemetry({ simulated: false, source: 'mqtt' }) })
     renderPage(<DashboardPage />)
-    expect((await screen.findAllByTestId('origin-badge'))[0]).toHaveTextContent('Datos reales')
+    expect((await screen.findAllByTestId('origin-badge'))[0]).toHaveTextContent('Dispositivo físico')
   })
 
   it('lista eventos recientes', async () => {

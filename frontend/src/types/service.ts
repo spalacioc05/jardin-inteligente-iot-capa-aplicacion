@@ -1,6 +1,6 @@
 import type {
   AdapterKind, Command, CommandRequest, ConfigState, ConfigValues, DeviceStatus, DeviceSummary,
-  EventFilters, GardenEvent, Page, Principal, QualityError, QualitySummary, RealtimeMessage, Scenario, Series, Summary,
+  EventFilters, GardenEvent, InventoryItem, Page, Principal, QualityError, QualitySummary, RealtimeMessage, Scenario, Series, Summary,
   SystemInfo, Telemetry, VariableKey,
 } from './api'
 
@@ -51,6 +51,7 @@ export interface GardenService {
 
   listEvents(filters: EventFilters): Promise<Page<GardenEvent>>
   getSystem(): Promise<SystemInfo>
+  getInventory(deviceId: string): Promise<InventoryItem[]>
   getQualityErrors(deviceId: string, q: Range & { page?: number; pageSize?: number }): Promise<Page<QualityError>>
   getQualitySummary(deviceId: string, q?: Range): Promise<QualitySummary>
 

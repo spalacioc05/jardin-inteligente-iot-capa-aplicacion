@@ -28,7 +28,7 @@ export function DataOriginBadge({ simulated, className }: { simulated: boolean; 
   ) : (
     <Badge tone="ok" className={className} data-testid="origin-badge">
       <ShieldCheck className="size-3.5" />
-      Datos reales
+      Dispositivo físico
     </Badge>
   )
 }

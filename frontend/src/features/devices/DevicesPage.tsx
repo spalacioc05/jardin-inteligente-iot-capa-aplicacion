@@ -11,27 +11,33 @@ import { EmptyState, ErrorState } from '@/components/ui/states'
 import { Switch } from '@/components/ui/switch'
 import { useAuth } from '@/hooks/useAuth'
 import { useDevices } from '@/hooks/useDevices'
-import { useConfig, useQualityErrors, useQualitySummary, useStatus, useSystem } from '@/hooks/queries'
+import { useConfig, useInventory, useQualityErrors, useQualitySummary, useStatus, useSystem } from '@/hooks/queries'
 import { useToast } from '@/hooks/useToast'
 import { ADAPTER_LABEL, fmtAgo, fmtDateTime, fmtNumber, QUALITY_LABEL } from '@/lib/format'
 import { service } from '@/services'
 import { errorMessage } from '@/services/http'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import type { Quality, SensorKey } from '@/types/api'
+import type { InventoryItem, Quality, SensorKey } from '@/types/api'
 
 const QUALITY_ERROR_LABEL: Record<string, string> = {
   FUERA_DE_RANGO: 'Fuera de rango', SENSOR_FALLO: 'Fallo de sensor', ESQUEMA_INVALIDO: 'Mensaje inválido',
   DUPLICADO: 'Duplicado', FUERA_DE_ORDEN: 'Fuera de orden', DISPOSITIVO_NO_REGISTRADO: 'Dispositivo no registrado', RELOJ_NO_CONFIABLE: 'Reloj no confiable',
 }
 
-const SENSORS: { key: SensorKey; label: string; gpio: string }[] = [
-  { key: 'suelo', label: 'Humedad del suelo (resistivo)', gpio: 'GPIO 34 · ADC1 CH6' },
-  { key: 'distancia', label: 'Ultrasónico HC-SR04', gpio: 'TRIG 5 · ECHO 18' },
-  { key: 'luz', label: 'Fotorresistencia LDR', gpio: 'GPIO 35 · ADC1 CH7' },
-  { key: 'temperatura', label: 'DHT11 · temperatura', gpio: 'GPIO 4' },
-  { key: 'humedad_aire', label: 'DHT11 · humedad del aire', gpio: 'GPIO 4' },
+const SENSORS: { key: SensorKey; label: string }[] = [
+  { key: 'suelo', label: 'Humedad del suelo (resistivo)' },
+  { key: 'distancia', label: 'Ultrasónico HC-SR04' },
+  { key: 'luz', label: 'Fotorresistencia LDR' },
+  { key: 'temperatura', label: 'DHT11 · temperatura' },
+  { key: 'humedad_aire', label: 'DHT11 · humedad del aire' },
 ]
+
+/** El GPIO sólo se muestra si fue declarado en el inventario: el cableado real no se presupone. */
+function gpioLabel(items: InventoryItem[] | undefined, key: SensorKey): string {
+  const g = items?.find((i) => i.clase === 'sensor' && i.componente === key)?.gpio
+  return g == null ? 'Sin asignar' : `GPIO ${g}`
+}
 
 export default function DevicesPage() {
   const { selected, devices, refetch } = useDevices()
@@ -40,6 +46,7 @@ export default function DevicesPage() {
   const config = useConfig(id)
   const system = useSystem()
   const qSummary = useQualitySummary(id)
+  const inventory = useInventory(id)
   const qErrors = useQualityErrors(id, 10)
   const { isAdmin, canControl } = useAuth()
   const { toast } = useToast()
@@ -101,7 +108,7 @@ export default function DevicesPage() {
                 <tbody className="divide-y divide-line">
                   {SENSORS.map((x) => {
                     const q: Quality = s.sensor_status[x.key] ?? 'SIN_DATO'
-                    return (<tr key={x.key}><td className="py-2 text-ink">{x.label}</td><td className="font-mono text-xs text-ink-2">{x.gpio}</td><td className="text-right"><Badge tone={q === 'OK' ? 'ok' : 'danger'}>{QUALITY_LABEL[q]}</Badge></td></tr>)
+                    return (<tr key={x.key}><td className="py-2 text-ink">{x.label}</td><td className="font-mono text-xs text-ink-2">{gpioLabel(inventory.data, x.key)}</td><td className="text-right"><Badge tone={q === 'OK' ? 'ok' : 'danger'}>{QUALITY_LABEL[q]}</Badge></td></tr>)
                   })}
                 </tbody>
               </table>

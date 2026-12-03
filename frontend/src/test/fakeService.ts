@@ -20,12 +20,13 @@ const defaults = (): Impl => ({
   getSystem: async () => ({ adapters: [], real_adapter_options: {}, ws_clients: 0, cloud_sync: { enabled: false }, retention_days: 30, persist_interval_s: 10 }),
   getQualityErrors: async () => page([]),
   getQualitySummary: async () => ({ por_tipo: {}, total: 0 }),
+  getInventory: async () => [],
   listScenarios: async () => [],
   subscribe: () => () => undefined,
 })
 
 const fns = ['listDevices', 'getStatus', 'getTelemetryPage', 'getSeries', 'getSummary', 'exportCsv', 'getConfig', 'updateConfig', 'restoreConfig',
-  'sendCommand', 'listCommands', 'getCommand', 'listEvents', 'getSystem', 'getQualityErrors', 'getQualitySummary', 'listScenarios',
+  'sendCommand', 'listCommands', 'getCommand', 'listEvents', 'getSystem', 'getInventory', 'getQualityErrors', 'getQualitySummary', 'listScenarios',
   'setScenario', 'setFault', 'switchAdapter', 'subscribe'] as const
 
 /** Servicio simulado en memoria: sustituye a `@/services` en las pruebas de pantallas. */

@@ -37,4 +37,21 @@ describe('DevicesPage · calidad de datos', () => {
       expect(screen.queryByTestId('quality-panel')).not.toBeInTheDocument()
     } finally { svc.capabilities.quality = true }
   })
+
+  it('no inventa el cableado: sin GPIO declarado muestra «Sin asignar»', async () => {
+    renderPage(<DevicesPage />)
+    const table = await screen.findByTestId('sensor-table')
+    expect(within(table).getAllByText('Sin asignar')).toHaveLength(5)
+    expect(table).not.toHaveTextContent(/GPIO 3[45]|TRIG|ECHO/)
+  })
+
+  it('muestra el GPIO sólo cuando el inventario lo declara', async () => {
+    vi.mocked(svc.getInventory).mockResolvedValue([
+      { clase: 'sensor', componente: 'suelo', tipo: 'suelo', unidad: 'PORCENTAJE', simbolo: '%', modelo: null, activo: true, gpio: 34, modo_gpio: 'ENTRADA_ANALOGICA', funcion: null },
+    ])
+    renderPage(<DevicesPage />)
+    const table = await screen.findByTestId('sensor-table')
+    expect(await within(table).findByText('GPIO 34')).toBeInTheDocument()
+    expect(within(table).getAllByText('Sin asignar')).toHaveLength(4)
+  })
 })

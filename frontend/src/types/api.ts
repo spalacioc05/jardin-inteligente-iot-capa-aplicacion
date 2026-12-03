@@ -322,6 +322,20 @@ export interface QualitySummary {
   total: number
 }
 
+/** Componente del inventario (sensor o actuador) y su GPIO, si el cableado fue declarado. */
+export interface InventoryItem {
+  clase: 'sensor' | 'actuador'
+  componente: string
+  tipo: string
+  unidad: string | null
+  simbolo: string | null
+  modelo: string | null
+  activo: boolean
+  gpio: number | null
+  modo_gpio: string | null
+  funcion: string | null
+}
+
 /** Clave de deduplicación de telemetría en el cliente. */
 export const telemetryKey = (t: Pick<Telemetry, 'sesion_arranque' | 'secuencia'>): string =>
   `${t.sesion_arranque}:${t.secuencia}`

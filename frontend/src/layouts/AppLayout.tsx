@@ -10,7 +10,6 @@ import { Select } from '@/components/ui/field'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ErrorState } from '@/components/ui/states'
 import { cn } from '@/lib/cn'
-import { env } from '@/lib/env'
 import { useAuth } from '@/hooks/useAuth'
 import { useDevices } from '@/hooks/useDevices'
 import { useRealtimeState } from '@/hooks/useRealtime'
@@ -120,6 +119,7 @@ export function AppLayout() {
                   <Select aria-label="Dispositivo" className="max-w-[16rem] truncate font-medium" value={selected?.id ?? ''} onChange={(e) => select(e.target.value)}>
                     {devices.map((d) => (<option key={d.id} value={d.id}>{d.name}{d.simulated ? ' · simulado' : ''}</option>))}
                   </Select>
+                  {simulated && <span className="md:hidden"><DataOriginBadge simulated /></span>}
                   <span className="hidden items-center gap-2 md:flex">
                     {status.data && <ConnectionPill connection={status.data.connection} reason={status.data.connection_reason} />}
                     <DataOriginBadge simulated={simulated} />
@@ -140,14 +140,14 @@ export function AppLayout() {
               )}
             </div>
           </div>
-          {principal?.local_demo && (
-            <div className="flex items-center gap-2 border-t border-line bg-warn-soft px-4 py-1.5 text-xs text-warn sm:px-6" data-testid="local-demo-banner">
-              <AlertTriangle className="size-3.5 shrink-0" aria-hidden />
-              Modo local de demostración: sin autenticación, accesible sólo desde este equipo ({env.dataSource === 'local' ? 'localhost' : ''}).
-            </div>
-          )}
-          {simulated && <SimulationBanner />}
         </header>
+        {principal?.local_demo && (
+          <div className="flex items-center gap-2 border-t border-line bg-warn-soft px-4 py-1.5 text-xs text-warn sm:px-6" data-testid="local-demo-banner">
+            <AlertTriangle className="size-3.5 shrink-0" aria-hidden />
+            Modo local de demostración: sin autenticación, accesible sólo desde este equipo (localhost).
+          </div>
+        )}
+        {simulated && <SimulationBanner />}
 
         <main id="contenido" className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-6 sm:px-6 lg:py-8" tabIndex={-1}>
           {error ? <ErrorState error={error} onRetry={refetch} title="No se pudo cargar la lista de dispositivos" /> : <Outlet />}

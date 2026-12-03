@@ -3,14 +3,14 @@
  *  Únicamente `api_schema` está expuesto por PostgREST; los esquemas internos nunca se consultan desde el navegador. */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type {
-  CommandRequest, EventFilters, GardenEvent, Page, Principal, QualitySummary, Role, Series, SeriesPoint, Summary,
+  CommandRequest, EventFilters, GardenEvent, InventoryItem, Page, Principal, QualitySummary, Role, Series, SeriesPoint, Summary,
   SystemInfo, VariableKey, QualityErrorType,
 } from '@/types/api'
 import type { AuthPort, GardenService, Range } from '@/types/service'
 import { env } from '@/lib/env'
 import { VARIABLE_KEYS } from '@/lib/format'
 import { ApiError } from './http'
-import { toCommand, toConfig, toDevice, toEvent, toQualityError, toStatus, toTelemetry, type Row } from './cloudMappers'
+import { toCommand, toConfig, toDevice, toEvent, toInventoryItem, toQualityError, toStatus, toTelemetry, type Row } from './cloudMappers'
 
 const BUCKETS = [10, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 14400, 21600, 43200, 86400]
 export function pickBucket(fromMs: number, toMs: number, maxPoints: number): number {
@@ -289,6 +289,11 @@ export const cloudService: GardenService = {
     if (error) return { items: [], total: 0, page, page_size: size } // vista no publicada o sin permiso: sin datos
     return { items: (data ?? []).map((r) => toQualityError(r as Row)), total: count ?? 0, page, page_size: size }
   },
+  async getInventory(key): Promise<InventoryItem[]> {
+    const rows = await must<Row[]>(getClient().from('view_api_inventario').select('*').eq('cod_dispositivo', key))
+    return rows.map(toInventoryItem)
+  },
+
   async getQualitySummary(key, q): Promise<QualitySummary> {
     const tipos: QualityErrorType[] = ['FUERA_DE_RANGO', 'SENSOR_FALLO', 'ESQUEMA_INVALIDO', 'DUPLICADO', 'FUERA_DE_ORDEN', 'DISPOSITIVO_NO_REGISTRADO', 'RELOJ_NO_CONFIABLE']
     const por_tipo: QualitySummary['por_tipo'] = {}

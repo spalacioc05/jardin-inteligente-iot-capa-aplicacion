@@ -2,7 +2,7 @@
  *  Aislado del cliente Supabase para poder probarlo sin red. */
 import type {
   AdapterKind, Command, ConfigState, ConfigValues, Connection, DeviceStatus, DeviceSummary, EventCategory,
-  EventType, GardenEvent, QualityError, QualityErrorType, Quality, SensorKey, Severity, Telemetry,
+  EventType, GardenEvent, InventoryItem, QualityError, QualityErrorType, Quality, SensorKey, Severity, Telemetry,
 } from '@/types/api'
 import { reasonLabel } from '@/lib/format'
 
@@ -114,6 +114,16 @@ export function toEvent(r: Row): GardenEvent {
     details: (r.detalle as Record<string, unknown> | null) ?? {}, occurred_at: String(r.fecha_evento),
     received_at: String(r.fecha_recepcion), simulated: bool(r.es_simulado),
     source: (str(r.cod_tipo_adaptador) as AdapterKind) ?? 'none',
+  }
+}
+
+export function toInventoryItem(r: Row): InventoryItem {
+  return {
+    clase: r.cod_clase === 'actuador' ? 'actuador' : 'sensor', componente: String(r.cod_componente), tipo: String(r.cod_tipo),
+    unidad: (r.cod_unidad_medida as string | null) ?? null, simbolo: (r.desc_simbolo as string | null) ?? null,
+    modelo: (r.desc_modelo as string | null) ?? null, activo: r.es_activo !== false,
+    gpio: typeof r.num_gpio === 'number' ? r.num_gpio : null, modo_gpio: (r.cod_modo_gpio as string | null) ?? null,
+    funcion: (r.desc_funcion as string | null) ?? null,
   }
 }
 

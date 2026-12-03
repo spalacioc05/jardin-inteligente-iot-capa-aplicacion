@@ -1,6 +1,6 @@
 import type {
   AdapterKind, Command, CommandRequest, ConfigState, ConfigValues, DeviceStatus, DeviceSummary,
-  EventFilters, GardenEvent, Page, Principal, QualityError, QualitySummary, RealtimeMessage, Scenario, Series, Summary, SystemInfo,
+  EventFilters, GardenEvent, InventoryItem, Page, Principal, QualityError, QualitySummary, RealtimeMessage, Scenario, Series, Summary, SystemInfo,
   Telemetry, VariableKey,
 } from '@/types/api'
 import type { AuthPort, GardenService, Range } from '@/types/service'
@@ -122,6 +122,7 @@ export const localService: GardenService = {
       })}`,
     ),
   getSystem: () => request<SystemInfo>('/system'),
+  getInventory: (id) => request<{ items: InventoryItem[] }>(`/devices/${d(id)}/inventory`).then((r) => r.items),
   getQualityErrors: (id, q) =>
     request<Page<QualityError>>(`/devices/${d(id)}/quality-errors${qs({ from: q.from, to: q.to, page: q.page, page_size: q.pageSize })}`),
   getQualitySummary: (id, q) =>

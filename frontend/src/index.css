@@ -99,6 +99,11 @@
     text-rendering: optimizeLegibility;
     font-feature-settings: 'cv11', 'ss01';
   }
+  /* Los hijos de una rejilla no deben ensanchar la columna más allá del contenedor
+     (gráficos y textos largos desbordaban el ancho en móvil). */
+  .grid > * {
+    min-width: 0;
+  }
   body {
     min-height: 100dvh;
     margin: 0;
