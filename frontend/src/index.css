@@ -194,7 +194,8 @@
 }
 
 /* ---- Gemelo digital 3D (visor con Three.js) ---- */
-.twin3d canvas { display: block; outline: none; }
+/* los controles orbitales restablecen `touch-action: auto` al reconectarse: se fuerza para que arrastrar con un dedo gire la escena y no desplace la página */
+.twin3d canvas { display: block; outline: none; touch-action: none !important; }
 .twin3d canvas:focus-visible { outline: 2px solid var(--jd-ring); outline-offset: -2px; }
 .twin3d > div:nth-child(2) { background: radial-gradient(120% 90% at 50% 18%, color-mix(in srgb, var(--jd-surface) 94%, var(--jd-green-500)) 0%, var(--jd-surface-2) 62%, color-mix(in srgb, var(--jd-surface-2) 82%, var(--jd-ink)) 100%); }
 .twin3d-label {

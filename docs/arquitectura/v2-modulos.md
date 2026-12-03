@@ -49,13 +49,53 @@ flowchart TB
 
 ## Gemelo digital
 
-* La escena sigue las **fotografías del prototipo**: placa gris con bandeja y matera, caja de circuitos (3 LED y buzzer en la tapa), caja del tanque
-  (HC-SR04 y salida de manguera en la tapa), columna con brazo e iluminación. Las cajas se dibujan cerradas. La planta/matera, la bomba (dentro del tanque)
-  y la ESP32 (dentro de su caja) no se ven en las fotos y son conceptuales. La ubicación exacta de la fotorresistencia y de la iluminación está **pendiente de confirmar**.
-* **No es una imagen:** cada elemento se deriva del estado reportado (`twinModel.ts`). Luz, flujo de la manguera, LED, buzzer, conexión y distancia cambian en vivo
-  (WebSocket local / Realtime de Supabase) y sin recargar; se comprueba en `tests/e2e/gemelo-en-vivo.spec.ts`. Sin telemetría, datos desactualizados o dispositivo desconectado, todo
-  es **desconocido** (atenuado), nunca «apagado». El tanque se muestra por zonas (2–4 / 4–5 / > 5 cm), sin porcentaje de llenado.
+* La escena sigue las **fotografías del prototipo**: placa gris con una placa negra bajo las dos cajas traseras, bandeja abierta con listón y matera, caja de circuitos
+  (3 LED en fila —rojo al fondo, amarillo, verde al frente— y buzzer en la tapa), caja del tanque (HC-SR04 y orificio de la manguera en la tapa), columna curva con brazo
+  ranurado e iluminación, DHT11 en el borde derecho de la bandeja y un módulo azul con potenciómetro suelto. Las cajas se dibujan cerradas. La matera con la planta, la bomba
+  (dentro del tanque) y la ESP32 (dentro de su caja) no se ven en las fotos y son conceptuales. La ubicación exacta de la fotorresistencia y de la iluminación está
+  **pendiente de confirmar** (se rotulan «aprox.»). Las proporciones del modelo 3D son plausibles, **no dimensiones medidas**.
+* **No es una imagen:** cada elemento se deriva del estado reportado (`twinModel.ts` → `twinVisuals.ts`). Luz, flujo de la manguera, LED, buzzer, conexión y distancia cambian en vivo
+  (WebSocket local / Realtime de Supabase) y sin recargar. Sin telemetría, datos desactualizados o dispositivo desconectado, todo
+  es **desconocido** (atenuado con trama), nunca «apagado». El tanque se muestra por zonas (2–4 / 4–5 / > 5 cm), sin porcentaje de llenado ni volumen. El flujo animado de la manguera
+  solo indica que la bomba **reporta** estar encendida: no es una medición de caudal. La humedad del suelo (tono de la tierra), la luz y la temperatura son indicadores **relativos**.
 * El estado mostrado es lo que el dispositivo **reporta**, no lo que se pidió: una orden sólo se considera ejecutada cuando el dispositivo la confirma.
+
+### Vista 3D interactiva (`/gemelo`, selector «3D interactivo / Esquema 2D»)
+
+* Tecnologías (versiones exactas): `three` 0.187.0, `@react-three/fiber` 9.8.2, `@react-three/drei` 10.7.9, `@types/three` 0.187.0 (peer deps de React 19 verificadas con `npm ls`).
+  Sin servicios externos: iluminación y entorno **procedurales** (PMREM sobre paneles emisivos; no se usa `Environment preset`, que descarga HDRI de un CDN), texturas generadas en canvas.
+* Interacción: órbita 360°, zoom, desplazamiento, clic/toque con resaltado y marco de selección, enfoque automático de la cámara, vistas isométrica/frontal/superior/lateral,
+  restablecer, pantalla completa (API nativa con alternativa CSS), vista **explosionada** animada, **carcasas transparentes** (ESP32, relé y bomba seleccionables por dentro), etiquetas
+  accesibles (botones HTML) y alternancia con el SVG. Teclado: botones de vista y lista accesible de componentes (17 piezas).
+* Panel de inspección (`ComponentInspector`): nombre, función, estado, medición, unidad, última actualización, calidad, GPIO (solo del inventario), umbrales vigentes,
+  eventos relacionados (`listEvents`), histórico de 2 h (`getSeries`) e información técnica. Lo que no existe se dice «Sin dato».
+* El visor lleva el rótulo permanente **SIMULADO** dentro del propio lienzo cuando el origen es simulado.
+
+**Arquitectura de archivos** (`frontend/src/features/twin/`)
+
+| Archivo | Papel |
+| --- | --- |
+| `twinModel.ts` | modelo de estados (amplía con `rele`, `base`, `bandeja`, `columna` y `readings` numéricas; compatible con el SVG) |
+| `twinVisuals.ts` | derivación **pura** de estados visuales (on/off/desconocido), color de la tierra, marcador del tanque y atributos `data-*` |
+| `DigitalTwin3D.tsx` | punto de entrada público: `React.lazy` + `Suspense`, detección de WebGL, `ErrorBoundary`, alternativa SVG con aviso y «Reintentar 3D» |
+| `three/TwinViewer3D.tsx` | visor (chunk `three`): barra de controles, lienzo, rótulos y superposiciones HTML |
+| `three/Scene.tsx` · `GardenModel.tsx` · `TwinPart.tsx` | luces, sombras, controles; ensamblaje; contenedor de cada pieza (id estable, interacción, trama de «desconocido») |
+| `three/StructureModel`, `WaterTank`, `ElectronicsBox`, `ESP32Model`, `RelayModule`, `IndicatorModels`, `SensorModels`, `PlantModel`, `LightingSystem`, `IrrigationPump`, `IrrigationTube` | geometrías programáticas por pieza |
+| `three/registry.ts` · `layout.ts` · `cameraViews.ts` | datos: etiquetas, anclas, enfoque, desplazamientos de la vista explosionada, vía GLB, vistas de cámara |
+| `three/CameraController`, `ExplodedView`, `SensorMarker`, `LabelLayer`, `ProceduralEnvironment` | animaciones suaves (damp), marco de selección, etiquetas proyectadas, entorno |
+| `ComponentInspector.tsx` · `inspectorData.ts` | panel de inspección y su lógica pura |
+| `labAdapter.ts` | `labFrameToTwinModel(sample)`: laboratorio → mismo `TwinModel` |
+
+**Sustituir una pieza por un GLB.** Hoy no hay modelos externos. Para usar uno: copiar el archivo a `frontend/public/models/` y declararlo en `GLB_MODELS` de `three/registry.ts`
+(`{ esp32: 'models/esp32.glb' }`). `GlbOrProcedural` (`three/GlbModel.tsx`) prefiere el GLB —cargado con `useGLTF` sin Draco, desde un chunk aparte— y, si la carga falla, mantiene
+la geometría procedural. El modelo debe estar en las mismas unidades y origen de escena (`three/layout.ts`); el id de la pieza y su interacción no cambian.
+
+**Rendimiento.** `dpr` limitado a [1, 1.75], bucle `frameloop="demand"` (solo renderiza al cambiar el estado o durante animaciones), pausa con la pestaña oculta o el visor fuera de pantalla, sombras
+de contacto de un solo fotograma, materiales y texturas compartidos. `three`, `@react-three/*` y sus dependencias van en el chunk `three`, que solo se descarga al abrir la vista 3D
+(el Resumen y el resto de páginas no lo cargan; se comprueba en E2E).
+
+**Límites.** Geometrías y proporciones conceptuales; matera y planta no están en las fotos; LDR e iluminación aproximados; el cableado del relé no está confirmado; sin hardware real (solo simulador);
+sin calibración del tanque (zonas cualitativas); el flujo animado no mide caudal; WebGL por software (SwiftShader) en las pruebas, por lo que no se midieron fotogramas por segundo en GPU real.
 
 ## Ciclos de riego, agua y predicción
 

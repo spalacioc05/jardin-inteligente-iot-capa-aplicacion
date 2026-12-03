@@ -11,13 +11,13 @@ describe('gemelo 3D · vistas de cámara', () => {
   })
 
   it('cada vista mira desde el lado correcto', () => {
-    const rel = (id: keyof typeof VIEWS) => VIEWS[id].position.map((v, i) => v - VIEWS[id].target[i]!)
+    const rel = (id: keyof typeof VIEWS): [number, number, number] => { const { position: p, target: t } = VIEWS[id]; return [p[0] - t[0], p[1] - t[1], p[2] - t[2]] }
     const [fx, , fz] = rel('front'); expect(fz).toBeGreaterThan(Math.abs(fx) * 10)
     const [sx, , sz] = rel('side'); expect(sx).toBeGreaterThan(Math.abs(sz) * 10)
     const [, ty] = rel('top'); expect(ty).toBeGreaterThan(20)
     const [ix, iy, iz] = rel('iso'); expect(ix > 0 && iy > 0 && iz > 0).toBe(true)
     // la vista superior no es exactamente vertical (evita el vector «arriba» degenerado)
-    expect(Math.abs(rel('top')[2]!)).toBeGreaterThan(0)
+    expect(Math.abs(rel('top')[2])).toBeGreaterThan(0)
   })
 
   it('el enfoque de una pieza mantiene la dirección de observación y encuadra su centro', () => {

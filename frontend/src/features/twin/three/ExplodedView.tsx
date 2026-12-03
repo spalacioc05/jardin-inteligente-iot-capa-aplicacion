@@ -24,6 +24,8 @@ export function ExplodedView({ exploded, ghost }: { exploded: boolean; ghost: bo
       if (m.transparent !== transparent) { m.transparent = transparent; m.needsUpdate = true }
       m.depthWrite = gh < 0.5
     }
+    // lectura para las pruebas / depuración (sin coste: es un objeto plano)
+    s.scene.userData.twin = { explode: explodeRef.current, ghost: ghostRef.current }
     if (explodeRef.current !== (exploded ? 1 : 0) || ghostRef.current !== (ghost ? 1 : 0)) s.invalidate()
   })
   return null

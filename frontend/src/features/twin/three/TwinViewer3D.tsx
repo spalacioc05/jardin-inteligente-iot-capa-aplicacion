@@ -45,7 +45,7 @@ function StoreProbe({ onStore }: { onStore: (s: RootState) => void }) {
   return null
 }
 
-const BTN = 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors sm:min-h-9 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
+const BTN = 'inline-flex min-h-11 shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors sm:min-h-9 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
 
 function ToolButton({ label, short, icon, pressed, onClick, testId }: { label: string; short?: string; icon?: React.ReactNode; pressed?: boolean; onClick: () => void; testId: string }) {
   return (
@@ -117,16 +117,23 @@ export default function TwinViewer3D({ model, selected, onSelect, simulatedLabel
         const s = store.current, el = s?.gl.domElement
         if (!s || !el) return null
         const c = PARTS[id].focus.center
-        const o = explodeOffset(id, exploded ? 1 : 0)
+        const o = explodeOffset(id, (s.scene.userData.twin as { explode?: number } | undefined)?.explode ?? 0)
         const v = new Vector3(c[0] + o[0], c[1] + o[1], c[2] + o[2]).project(s.camera)
         const r = el.getBoundingClientRect()
         return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height }
+      },
+      /** Estado interno de la animación y de la cámara (valores reales, no los de la interfaz). */
+      snapshot() {
+        const s = store.current
+        if (!s) return null
+        const t = (s.scene.userData.twin ?? { explode: 0, ghost: 0 }) as { explode: number; ghost: number }
+        return { explode: t.explode, ghost: t.ghost, camera: [s.camera.position.x, s.camera.position.y, s.camera.position.z] as const }
       },
       loseContext() { store.current?.gl.getContext().getExtension('WEBGL_lose_context')?.loseContext() },
     }
     ;(window as unknown as { __twin3d?: typeof api }).__twin3d = api
     return () => { delete (window as unknown as { __twin3d?: typeof api }).__twin3d }
-  }, [select, goView, reset, exploded])
+  }, [select, goView, reset])
 
   const hoveredInfo = hovered ? model.components[hovered] : null
   const emergency = vis.emergency
@@ -146,15 +153,15 @@ export default function TwinViewer3D({ model, selected, onSelect, simulatedLabel
       {...data}
       className={cn('twin3d relative flex flex-col overflow-hidden rounded-xl border border-line bg-surface', fs.active && (fs.pseudo ? 'fixed inset-0 z-50 rounded-none' : 'rounded-none'), className)}
     >
-      <div role="toolbar" aria-label="Controles de la vista 3D" className="flex flex-wrap items-center gap-1.5 border-b border-line bg-surface-2/60 p-2">
-        <div role="group" aria-label="Vistas de cámara" className="flex flex-wrap gap-1.5">
+      <div role="toolbar" aria-label="Controles de la vista 3D" className="flex items-center gap-1.5 overflow-x-auto border-b border-line bg-surface-2/60 p-2 sm:flex-wrap sm:overflow-visible">
+        <div role="group" aria-label="Vistas de cámara" className="flex shrink-0 gap-1.5 sm:flex-wrap">
           {VIEW_IDS.map((id) => (
             <ToolButton key={id} label={`Vista ${VIEW_LABEL[id].toLowerCase()}`} short={VIEW_LABEL[id]} pressed={view === id} onClick={() => goView(id)} testId={`twin3d-view-${id}`} />
           ))}
           <ToolButton label="Restablecer cámara" short="Restablecer" icon={<RotateCcw className="size-3.5" aria-hidden />} onClick={reset} testId="twin3d-reset" />
         </div>
-        <span aria-hidden className="mx-0.5 hidden h-6 w-px bg-line sm:block" />
-        <div role="group" aria-label="Representación" className="flex flex-wrap gap-1.5">
+        <span aria-hidden className="mx-0.5 hidden h-6 w-px shrink-0 bg-line sm:block" />
+        <div role="group" aria-label="Representación" className="flex shrink-0 gap-1.5 sm:flex-wrap">
           <ToolButton label="Vista explosionada" short="Explosionada" icon={<Layers className="size-3.5" aria-hidden />} pressed={exploded} onClick={toggleExplode} testId="twin3d-explode" />
           <ToolButton label="Carcasas transparentes" short="Transparentes" icon={ghost ? <Eye className="size-3.5" aria-hidden /> : <EyeOff className="size-3.5" aria-hidden />} pressed={ghost} onClick={() => setGhost((v) => !v)} testId="twin3d-ghost" />
           <ToolButton label="Mostrar etiquetas" short="Etiquetas" icon={<Tag className="size-3.5" aria-hidden />} pressed={labels} onClick={() => setLabels((v) => !v)} testId="twin3d-labels" />
