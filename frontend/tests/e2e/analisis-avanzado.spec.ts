@@ -55,7 +55,6 @@ test('Análisis avanzado: mapa de calor, correlación, dispersión, comparación
   await page.getByRole('radio', { name: '90 días' }).click()
   await expect(page.getByTestId('coverage-table')).toBeVisible()
   expect(rawCalls).toEqual([])
-  await page.screenshot({ path: '../docs/capturas/analisis-avanzado-escritorio-claro.png' })
 })
 
 test('el backend rechaza un intervalo que produciría más de 5000 puntos y acepta uno válido', async ({ request }) => {
@@ -82,7 +81,7 @@ test('Análisis de riego y Sostenibilidad: ciclos reales del simulador con agua 
   await expect(page.getByTestId('cycle-table')).toBeVisible()
   await expect(page.getByText(/Resolución:/)).toBeVisible()
   await expect(page.getByText(/nominal \(240 L\/h\)/)).toBeVisible()
-  await page.screenshot({ path: '../docs/capturas/riego-escritorio-claro.png', fullPage: true })
+  await page.screenshot({ path: '../docs/capturas/riego-con-ciclos-escritorio-light.png', fullPage: true })
 
   await page.goto('/sostenibilidad')
   await expect(page.getByRole('heading', { name: /Sostenibilidad/ }).first()).toBeVisible()
@@ -94,7 +93,7 @@ test('Análisis de riego y Sostenibilidad: ciclos reales del simulador con agua 
   await expect(limits).toContainText('SIMULADOS')
   await expect(limits).toContainText('No se afirma ahorro')
   await expect(page.getByTestId('weekly-table')).toBeVisible()
-  await page.screenshot({ path: '../docs/capturas/sostenibilidad-escritorio-claro.png', fullPage: true })
+  await page.screenshot({ path: '../docs/capturas/sostenibilidad-con-ciclos-escritorio-light.png', fullPage: true })
 })
 
 test('Control manual: solicitado frente a reportado, motivos de bloqueo, confirmación y capacidad del adaptador', async ({ page, request }) => {
@@ -129,7 +128,6 @@ test('Control manual: solicitado frente a reportado, motivos de bloqueo, confirm
   await page.getByTestId('pump-confirm').click()
   await expect(page.getByTestId('pump-state-requested')).toContainText(/Regar/, { timeout: 15_000 })
   await expect(page.getByTestId('pump-state')).toHaveAttribute('data-phase', /esperando_confirmacion|confirmada|diferencia/, { timeout: 15_000 })
-  await page.screenshot({ path: '../docs/capturas/control-escritorio-claro.png', fullPage: true })
 })
 
 test('Laboratorio: guarda dos experimentos, los compara y exporta la comparación rotulada', async ({ page }) => {
