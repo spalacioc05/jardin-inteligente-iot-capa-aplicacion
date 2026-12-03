@@ -34,6 +34,7 @@ include = ["app*"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
+markers = ["supabase_local: requiere la pila local de Supabase (supabase start); se omite si no está disponible"]
 filterwarnings = ["error::pytest.PytestUnraisableExceptionWarning", "ignore::DeprecationWarning:starlette"]
 
 [tool.ruff]
@@ -47,3 +48,6 @@ ignore = ["S101", "B008", "S311", "E501"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S105", "S106", "S104", "S108", "E402", "E701", "E702", "SIM117", "B017"]
+# Prueba de integración contra la pila LOCAL de Supabase: lanza `docker`/`supabase` y arma SQL con UUID
+# generados por la propia prueba (jamás entrada externa) contra un contenedor local desechable.
+"tests/test_supabase_local_authz.py" = ["S603", "S607", "S608"]

@@ -31,5 +31,7 @@ enable_refresh_token_rotation = true
 enable_signup = false          # los usuarios se invitan desde el panel (no hay registro abierto)
 
 [auth.email]
-enable_signup = false
+# OJO: en el CLI esta clave habilita/deshabilita el PROVEEDOR de correo (incluido el inicio de sesión
+# con contraseña). El registro abierto se bloquea con `[auth] enable_signup = false`.
+enable_signup = true
 enable_confirmations = true
