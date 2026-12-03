@@ -1,21 +1,30 @@
-# Protocolo serial bidireccional (extensión OPCIONAL del firmware) · PROPUESTO
+# Protocolo serial bidireccional v1 (firmware ⇄ aplicación)
 
-> **ESTADO: DISEÑO. No implementado en el firmware, no flasheado, no validado.** Requiere autorización
-> explícita y validación sobre el firmware real antes de cargarlo. No altera GPIO ni conexiones físicas.
-> El firmware actual sólo transmite (ver [serial-usb.md](serial-usb.md)); el adaptador `serial_usb` seguirá
-> siendo de sólo lectura hasta que esta extensión exista, se pruebe en banco y se habilite por configuración.
+> **ESTADO: IMPLEMENTADO EN UNA RAMA del firmware (`feature/serial-bidireccional`) y en el adaptador de la
+> aplicación; COMPILADO pero NO CARGADO en el montaje físico.** Mientras el firmware instalado sea el anterior,
+> el adaptador `serial_usb` sigue siendo de **sólo lectura** (ver [serial-usb.md](serial-usb.md)). Este contrato es
+> la fuente común de ambos lados; cualquier cambio debe reflejarse en el firmware, el adaptador y sus pruebas.
 
 ## Principios (no negociables)
 
-1. **El firmware es la autoridad final** sobre bomba, iluminación y buzzer. Una orden es una *solicitud*; el firmware la acepta o la rechaza con motivo según SUS protecciones (distancia 2 ≤ d < 4 cm para regar, emergencia > 5 cm, humedad < umbral, 30 s máx., reposo 5 s, confirmaciones de muestras, luz ≤ umbral).
-2. **Ninguna orden elimina una protección.** Los límites críticos no son configurables por el protocolo.
-3. **Pérdida de comunicación = comportamiento autónomo seguro.** Un manual activo caduca solo (ver *heartbeat*) y el control vuelve a AUTO; el firmware sigue funcionando sin la aplicación.
-4. **La confirmación la emite el firmware** y refleja el estado leído de sus salidas, no el simple recibo de la orden.
-5. **Retrocompatible:** el bloque de texto actual se sigue emitiendo; las líneas JSON se distinguen porque empiezan por `{`. El monitor serie y el adaptador de sólo lectura siguen funcionando.
+1. **El firmware es la autoridad final** sobre bomba, iluminación y buzzer. Una orden es una *solicitud*: la tarea de
+   control del firmware (única propietaria de los GPIO) la acepta o rechaza con SUS protecciones (2 ≤ d < 4 cm para regar,
+   emergencia > 5 cm, suelo válido y < 50 %, 30 s máx., reposo 5 s, datos recientes ≤ 800 ms).
+2. **Ninguna orden elimina ni modifica una protección ni un umbral crítico.** El protocolo no permite configurar umbrales
+   (`cfg: []`); cualquier `cfg.set` se rechaza con `COMANDO_NO_SOPORTADO`.
+3. **Pérdida de comunicación = comportamiento autónomo seguro.** Sin `hb` (latido) durante 5 s, los modos manuales
+   vuelven a AUTO y una bomba manual en marcha se detiene.
+4. **La confirmación la emite el firmware** tras LEER el estado real de sus salidas; nunca se inventa.
+5. **Retrocompatible:** el bloque de texto actual se sigue emitiendo, idéntico. Las líneas JSON empiezan por `{`.
+6. **Arranque seguro:** todo arranca en AUTO, bomba y luz apagadas, sin órdenes manuales pendientes (el estado manual vive sólo en RAM).
 
 ## Transporte
 
-JSON de una línea (NDJSON) UTF-8, terminado en `\n`, ≤ 512 bytes, 115200 baudios. Una sola entrada de línea en el firmware (búfer de 512 B; si se desborda descarta hasta `\n` y emite `nack` con `LINEA_LARGA`). Opcional `crc`: CRC-32 (IEEE) en hex del cuerpo sin ese campo; si está y no coincide → `nack` `CRC_INVALIDO`.
+JSON de una línea (NDJSON) UTF-8, terminado en `\n`, ≤ 480 bytes por línea, 115200 baudios 8N1, por el USB existente
+(UART0). Entrada del firmware: búfer de línea de 256 B; si se desborda descarta hasta `\n` y responde `nack` `LINEA_LARGA`.
+**CRC opcional:** campo `crc` = CRC-32 (IEEE 802.3, polinomio 0xEDB88320, inicial 0xFFFFFFFF, XOR final) en 8 hex
+minúsculas, calculado sobre la línea JSON **sin** el campo `crc` (ver «Cálculo del CRC»). Si está y no coincide →
+`nack` `CRC_INVALIDO` y la orden se descarta. La aplicación siempre lo envía.
 
 ## Envoltorio común
 
@@ -25,83 +34,115 @@ JSON de una línea (NDJSON) UTF-8, terminado en `\n`, ≤ 512 bytes, 115200 baud
 
 | Campo | Significado |
 |---|---|
-| `v` | versión del protocolo (entero). Mensajes con `v` mayor se rechazan con `VERSION_NO_SOPORTADA` |
+| `v` | versión (entero). Si llega `v` ≠ 1 → `nack` `VERSION_NO_SOPORTADA` |
 | `t` | tipo (tabla siguiente) |
-| `dev` | identidad del dispositivo (debe coincidir con la configurada; si no, se ignora) |
-| `boot` | sesión de arranque REAL: 32 bits aleatorios generados en cada arranque (`esp_random()`); sustituye al `adp-…` sintetizado. El adaptador distingue ambos por prefijo |
-| `seq` | contador monótono del emisor dentro de la sesión (telemetría y respuestas). La aplicación usa su propio contador en `cmd` |
+| `dev` | identidad (`ESP32_Jardin_Nodo1`). En mensajes APP→FW es opcional; si viene y no coincide, se ignora |
+| `boot` | sesión de arranque REAL: 8 hex de `esp_random()` generados en cada arranque (sustituye al `adp-…` sintetizado) |
+| `seq` | contador monótono del firmware por arranque (empieza en 1); lo comparten `tel`, `ack`, `nack`, `hello`, `caps` |
 
 ## Mensajes
 
 | `t` | Sentido | Descripción |
 |---|---|---|
-| `hello` | FW→APP | tras arrancar: `fw`, `proto`, `caps` resumidas |
-| `tel` | FW→APP | telemetría (equivale al bloque de texto), campos del [contrato v1](telemetry.schema.json); lecturas inválidas = `null`; añade `modo_bomba`, `modo_iluminacion`, `cfg_ver`, `uptime_ms` |
+| `hello` | FW→APP | al arrancar y cada 10 s: `proto:1`, `fw`, `caps:true` |
+| `tel` | FW→APP | telemetría completa, 1 por segundo, tras el bloque de texto |
 | `caps.get` / `caps` | APP→FW / FW→APP | consulta y respuesta de capacidades |
 | `cmd` | APP→FW | solicitud de orden |
-| `ack` | FW→APP | resultado de una orden (aceptada / ejecutada / rechazada / caducada) |
-| `cfg.set` / `cfg.state` | APP→FW / FW→APP | cambio de parámetros configurables y configuración aplicada |
-| `hb` | APP→FW | latido de la aplicación (cada 2 s mientras haya un manual activo) |
-| `nack` | FW→APP | mensaje inválido (no llegó a ser orden) |
+| `ack` | FW→APP | resultado de una orden |
+| `hb` | APP→FW | latido (cada 2 s mientras haya un modo manual) |
+| `nack` | FW→APP | línea inválida (no llegó a ser orden) |
+
+### Telemetría (`tel`)
+
+Usa los **mismos nombres** que [telemetry.schema.json](telemetry.schema.json). Lecturas no disponibles = `null` (nunca 0):
+
+```json
+{"v":1,"t":"tel","dev":"ESP32_Jardin_Nodo1","boot":"a1b2c3d4","seq":57,"up_ms":57012,
+ "distancia_tanque_cm":3.2,"adc_suelo_crudo":3000,"adc_suelo":2999,"humedad_suelo":45.2,
+ "adc_luz_crudo":1000,"adc_luz":1010,"iluminacion_pct":24.66,"temperatura_ambiente":24,"humedad_ambiente":60,
+ "bomba":false,"bloqueo_tiempo":false,"iluminacion":false,"indicador":"VERDE","buzzer":false,"emergencia":false,
+ "modo_bomba":"AUTO","modo_iluminacion":"AUTO","manual_bomba_restante_s":0,"latido_ok":false}
+```
+
+`modo_bomba`/`modo_iluminacion` son los modos **efectivamente aplicados** (los que decide la tarea de control).
+`manual_bomba_restante_s`: segundos que faltan de una orden de riego manual en curso (0 si no hay). `latido_ok`:
+hay un latido vigente (< 5 s). La aplicación usa `boot`→`sesion_arranque` y `seq`→`secuencia` (identidad REAL, no sintetizada).
 
 ### Capacidades (`caps`)
 
 ```json
-{"v":1,"t":"caps","dev":"…","boot":"…","seq":2,
- "proto":1,"fw":"jardin-1.x",
- "cmds":["RIEGO_MANUAL","ILUMINACION_MANUAL","MODO_BOMBA","MODO_ILUMINACION"],
- "cfg":["umbral_humedad_suelo_pct","umbral_iluminacion_pct","duracion_manual_s","intervalo_telemetria_s"],
- "limits":{"bomba_max_s":30,"reposo_s":5,"nivel_corte_cm":4.0,"emergencia_cm":5.0},
- "ack_exec":true,"clock":false}
+{"v":1,"t":"caps","dev":"…","boot":"…","seq":2,"proto":1,"fw":"jardin-1.1-serial",
+ "cmds":["RIEGO_MANUAL","ILUMINACION_MANUAL","MODO_BOMBA","MODO_ILUMINACION"],"cfg":[],
+ "limits":{"bomba_max_s":30,"reposo_s":5,"nivel_corte_cm":4.0,"emergencia_cm":5.0,"humedad_riego_pct":50.0,"luz_pct":3.0,"latido_s":5,"ttl_max_ms":20000},
+ "ack_exec":true,"clock":false,"persist":false}
 ```
 
-`cmds` sólo lista lo que el firmware soporta de verdad; la aplicación habilita en la interfaz únicamente esas órdenes (hoy: ninguna). `limits` es informativo (sólo lectura): la aplicación **muestra** los límites del firmware, no los edita. `clock:false` = sin hora UTC fiable → `recorded_at` ausente.
+La aplicación habilita en la interfaz **únicamente** las órdenes de `cmds`. `limits` es informativo (sólo lectura): la
+aplicación los muestra, no los edita. `clock:false`: sin hora UTC → no hay `recorded_at`.
 
 ### Orden (`cmd`)
 
 ```json
-{"v":1,"t":"cmd","dev":"…","id":"7f3c9e2a-…","k":"RIEGO_MANUAL","estado":"ON","dur_s":10,"ttl_ms":15000,"seq":41}
+{"v":1,"t":"cmd","id":"7f3c9e2a-1b4d-4c8e-9a10-5d2f6e7b8c90","k":"RIEGO_MANUAL","estado":"ON","dur_s":10,"ttl_ms":15000,"crc":"1a2b3c4d"}
 ```
 
 | Campo | Regla |
 |---|---|
-| `id` | identificador único (UUID/ULID ≤ 36 car.), **clave de idempotencia** |
-| `k` | `RIEGO_MANUAL` · `ILUMINACION_MANUAL` · `MODO_BOMBA` · `MODO_ILUMINACION` (valor del catálogo `tbl_tipo_comando`) |
-| `estado` | `ON`/`OFF` (manuales) o `AUTO`/`MANUAL` (modos) |
-| `dur_s` | sólo riego: 1 ≤ `dur_s` ≤ 30 (el firmware recorta/rechaza fuera del límite: nunca lo amplía) |
-| `ttl_ms` | **caducidad relativa** (≤ 20000 ms) contada desde la recepción: el firmware no tiene reloj UTC. Si al evaluarla ya pasó el TTL → `ack` `EXPIRADO` |
+| `id` | UUID textual (8-4-4-4-12 hex, 36 car.) — **clave de correlación e idempotencia** |
+| `k` | `RIEGO_MANUAL` · `ILUMINACION_MANUAL` · `MODO_BOMBA` · `MODO_ILUMINACION` (catálogo `tbl_tipo_comando`) |
+| `estado` | `ON`/`OFF` (manuales) · `AUTO`/`MANUAL` (modos) |
+| `dur_s` | sólo `RIEGO_MANUAL`+`ON`: entero 1…30; fuera de rango → `REJECTED` `DURACION_INVALIDA` (nunca se amplía ni recorta en silencio). Obligatorio |
+| `ttl_ms` | caducidad **relativa a la recepción**, 1…20000 ms (el firmware no tiene reloj UTC). Si la orden espera en cola más que su TTL → `EXPIRED` |
 
-**Idempotencia:** el firmware conserva los últimos 16 `id` con su resultado. Repetir un `id` devuelve el mismo `ack` con `"dup":true` y **no** vuelve a ejecutar. `DETENER` (`RIEGO_MANUAL` + `OFF`) nunca se bloquea.
+**Idempotencia:** el firmware guarda los últimos 16 `id` con su resultado final. Repetir un `id` devuelve el **mismo**
+`ack` final con `"dup":true` y **no** reejecuta. Un `id` aún en curso responde `ACCEPTED` con `"dup":true`.
+
+**Reglas de aceptación** (evaluadas por la tarea de control, que es la autoridad; la recepción sólo valida forma):
+
+| Orden | Se acepta si… | Si no → `why` |
+|---|---|---|
+| `MODO_BOMBA`/`MODO_ILUMINACION` `AUTO` | siempre. Pasar bomba a AUTO cancela el manual y, si la bomba estaba en marcha, la detiene con reposo de 5 s | — |
+| `MODO_BOMBA`/`MODO_ILUMINACION` `MANUAL` | siempre. La bomba queda OFF hasta una orden `RIEGO_MANUAL ON`; la luz conserva su estado actual hasta `ILUMINACION_MANUAL` | — |
+| `RIEGO_MANUAL OFF` | siempre (nunca se bloquea). En AUTO con la bomba en marcha: termina el ciclo y aplica reposo 5 s | — |
+| `RIEGO_MANUAL ON` | `modo_bomba=MANUAL` y nivel válido con 2 ≤ d < 4 cm y no emergencia y suelo válido con humedad < 50 % y sin bloqueo por tiempo/reposo y bomba apagada y `dur_s` 1…30 | `MODO_AUTOMATICO_ACTIVO`, `SENSOR_DISTANCIA_INVALIDO`, `NIVEL_TANQUE_INSUFICIENTE`, `EMERGENCIA_TANQUE`, `SENSOR_SUELO_INVALIDO`, `SUELO_HUMEDO`, `REPOSO_OBLIGATORIO`, `BOMBA_YA_ACTIVA`, `DURACION_INVALIDA` |
+| `ILUMINACION_MANUAL ON/OFF` | `modo_iluminacion=MANUAL` | `MODO_AUTOMATICO_ACTIVO` |
+
+Durante un riego manual la tarea de control **revalida cada 50 ms** las mismas condiciones: si dejan de cumplirse
+(nivel, suelo, sensor viejo), apaga la bomba y aplica el reposo, igual que en automático. El tope de 30 s y el reposo de 5 s
+son los del firmware (`TIEMPO_MAX_BOMBA_US`, `REPOSO_BOMBA_US`).
 
 ### Confirmación (`ack`)
 
 ```json
-{"v":1,"t":"ack","dev":"…","boot":"…","seq":57,"id":"7f3c9e2a-…","r":"EXECUTED","obs":{"bomba":true},"dup":false}
-{"v":1,"t":"ack","dev":"…","boot":"…","seq":58,"id":"…","r":"REJECTED","why":"EMERGENCIA_TANQUE"}
+{"v":1,"t":"ack","dev":"…","boot":"…","seq":58,"id":"7f3c9e2a-…","r":"ACCEPTED"}
+{"v":1,"t":"ack","dev":"…","boot":"…","seq":59,"id":"7f3c9e2a-…","r":"EXECUTED","obs":{"bomba":true,"modo_bomba":"MANUAL"}}
+{"v":1,"t":"ack","dev":"…","boot":"…","seq":60,"id":"…","r":"REJECTED","why":"EMERGENCIA_TANQUE"}
 ```
 
-`r`: `ACCEPTED` (recibida y en curso; aún no ejecutada) → `EXECUTED` (el firmware **leyó** la salida y coincide con lo pedido; `obs` trae lo observado) · `REJECTED` (con `why`) · `EXPIRED`. `why` usa los códigos del catálogo `tbl_motivo_comando`: `NIVEL_TANQUE_INSUFICIENTE`, `EMERGENCIA_TANQUE`, `SENSOR_DISTANCIA_INVALIDO`, `SENSOR_SUELO_INVALIDO`, `SUELO_HUMEDO`, `REPOSO_OBLIGATORIO`, `BOMBA_YA_ACTIVA`, `MODO_AUTOMATICO_ACTIVO`, `DURACION_INVALIDA`, `COMANDO_EXPIRADO`, `COMANDO_DUPLICADO`, `COMANDO_NO_SOPORTADO`, `CONFIGURACION_INVALIDA`, más `VERSION_NO_SOPORTADA`, `CRC_INVALIDO`, `LINEA_LARGA`. En la aplicación: `ACCEPTED` → `ENVIADO`, `EXECUTED` → `CONFIRMADO`, `REJECTED` → `RECHAZADO` (con motivo), `EXPIRED` → `EXPIRADO`. Sin `ack` antes de `ttl` la aplicación marca `EXPIRADO`/`SIN_CONFIRMACION`; **nunca** inventa una confirmación.
+`r`: `ACCEPTED` (forma válida, en cola; **aún no ejecutada**) → `EXECUTED` (la tarea de control aplicó la orden y el
+firmware LEYÓ el estado resultante; `obs` trae lo observado) · `REJECTED` (con `why`, catálogo `tbl_motivo_comando` + los
+técnicos `VERSION_NO_SOPORTADA`, `CRC_INVALIDO`, `LINEA_LARGA`, `ID_INVALIDO`, `COMANDO_NO_SOPORTADO`) · `EXPIRED`.
+Mapeo en la aplicación: `ACCEPTED`→`ENVIADO`, `EXECUTED`→`CONFIRMADO`, `REJECTED`→`RECHAZADO`, `EXPIRED`→`EXPIRADO`. Sin `ack`
+antes de `ttl_ms` la aplicación marca `EXPIRADO`/`SIN_CONFIRMACION`; **nunca** inventa una confirmación. Una orden
+`EXECUTED` no implica que el estado se mantenga: el `tel` siguiente manda (p. ej. una protección puede apagar la bomba).
 
-Además de cada `ack`, el bloque `tel` siguiente refleja el estado real de las salidas: la aplicación contrasta «solicitado vs reportado» como hoy.
+### Latido y modos
 
-### Modo y latido
+Mientras algún modo sea `MANUAL`, la aplicación envía `{"v":1,"t":"hb"}` cada 2 s. Si el firmware no recibe ningún `hb`
+**ni orden válida** durante 5 s: modos → AUTO, bomba manual detenida con reposo, y lo refleja el `tel`. `hb` no se
+confirma (se ve en `latido_ok`).
 
-* `MODO_BOMBA`/`MODO_ILUMINACION`: `AUTO` es el modo por defecto al arrancar. `MANUAL` habilita las órdenes `*_MANUAL` correspondientes; las protecciones siguen vigentes en manual (la bomba manual respeta nivel, emergencia y 30 s).
-* **Latido (`hb`)**: mientras haya un modo manual activo la aplicación envía `{"t":"hb"}` cada 2 s. Si el firmware no ve `hb` durante 5 s (cable retirado, aplicación detenida) **cancela el manual y vuelve a AUTO** sin intervención. Un cambio manual de hardware, si existiera, tiene prioridad y se reporta en `tel`.
+### Cálculo del CRC
 
-### Configuración (`cfg.set` / `cfg.state`)
+Se serializa el objeto sin `crc` (mismo orden de claves, sin espacios) y se calcula el CRC-32 de esos bytes; luego se
+añade `,"crc":"xxxxxxxx"` antes de `}`. El firmware localiza `,"crc":"` al final de la línea, calcula el CRC del
+resto (la línea hasta ese punto + `}`) y compara. Vector de prueba:
+`{"v":1,"t":"hb"}` → `crc` `34493d02`.
 
-```json
-{"v":1,"t":"cfg.set","dev":"…","id":"…","ver":7,"vals":{"umbral_humedad_suelo_pct":50,"duracion_manual_s":10}}
-{"v":1,"t":"cfg.state","dev":"…","boot":"…","seq":60,"ver":7,"ok":true,"vals":{"umbral_humedad_suelo_pct":50,"umbral_iluminacion_pct":3,"duracion_manual_s":10,"intervalo_telemetria_s":2}}
-```
+## Plan de adopción (sin cargar nada sin autorización)
 
-El firmware valida rangos contra `ConfigValues` (humedad 0–100, luz 0–100, duración 1–30, intervalo 2–300), **ignora** cualquier clave crítica (`limits`) y devuelve el **eco de lo realmente aplicado**; sólo ese eco convierte «deseada» en «aplicada» (`tbl_configuracion_dispositivo`). Persistir en NVS es decisión del firmware (declarar `persist:true|false` en `caps`). No existe configuración de umbrales botánicos: la planta seleccionada **no** genera `cfg.set` automáticamente.
-
-## Plan de adopción (nada de esto se ejecuta sin autorización)
-
-1. Revisión del diseño con el responsable del firmware y comparación con el `main.c` realmente instalado.
-2. Implementación en una rama del repositorio de percepción (la aplicación **no** modifica esa capa).
-3. Pruebas en banco **sin carga** (relés sin bomba conectada): idempotencia, caducidad, latido, TTL, rechazo por cada protección, desbordamiento de línea, CRC.
-4. Pruebas con la bomba con agua y supervisión humana, nivel de tanque seguro.
-5. Sólo entonces: el adaptador consulta `caps`, y habilita únicamente las órdenes que el firmware declare. Las pruebas automatizadas seguirán usando puertos falsos.
+1. Revisar la rama `feature/serial-bidireccional` del firmware (diff contra el código instalado).
+2. Pruebas de computador (host) y compilación con PlatformIO: `docs/` del repositorio del firmware.
+3. Pruebas en banco **sin carga** (relés sin bomba/lámpara), luego con carga y supervisión humana.
+4. Sólo entonces cargar; la aplicación detecta `hello`/`caps` y habilita únicamente las órdenes declaradas.
+5. Recuperación: volver al firmware anterior con la etiqueta `firmware-instalado-2026-12-03` (instrucciones en el repositorio del firmware).
