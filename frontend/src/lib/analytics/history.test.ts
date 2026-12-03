@@ -123,3 +123,15 @@ describe('cobertura temporal', () => {
     expect(temporalCoverage([], 10, 10, 60).fraction).toBeNull()
   })
 })
+
+describe('mapa de presencia', () => {
+  it('cada hora vale su fracción de intervalos con datos', async () => {
+    const { coverageHeatmap } = await import('./history')
+    const from = Date.UTC(2026, 11, 3, 5, 0) // 00:00 Bogotá
+    const pts = [pt(from, 1), pt(from + 1800_000, 1)] // 2 de 4 intervalos de 30 min… en 2 horas → hora 0 completa, hora 1 vacía
+    const h = coverageHeatmap(pts, from, from + 3600_000 * 2 - 1, 1800)
+    expect(h.cells.find((c) => c.hour === 0)!.avg).toBe(1)
+    expect(h.cells.find((c) => c.hour === 1)!.avg).toBe(0)
+    expect(h.cells.find((c) => c.hour === 2)!.avg).toBeNull()
+  })
+})

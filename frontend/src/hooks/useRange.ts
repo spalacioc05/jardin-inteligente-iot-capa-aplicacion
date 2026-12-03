@@ -31,3 +31,16 @@ export function useDebounced<T>(value: T, ms = 400): T {
   }, [value, ms])
   return v
 }
+
+/** Ventana deslizante de `ms` milisegundos hasta «ahora»; se recalcula una vez por minuto (clave de caché estable). */
+export function useWindowRange(ms: number) {
+  const [tick, setTick] = useState(() => Math.floor(Date.now() / 60_000))
+  useEffect(() => {
+    const id = setInterval(() => setTick(Math.floor(Date.now() / 60_000)), 60_000)
+    return () => clearInterval(id)
+  }, [])
+  return useMemo(() => {
+    const to = tick * 60_000 + 60_000
+    return { from: new Date(to - ms).toISOString(), to: new Date(to).toISOString() }
+  }, [ms, tick])
+}

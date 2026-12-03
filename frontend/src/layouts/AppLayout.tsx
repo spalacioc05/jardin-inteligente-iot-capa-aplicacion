@@ -1,5 +1,5 @@
 import {
-  type LucideIcon, Activity, Bell, BellRing, Boxes, ChartLine, Cpu, FileText, FlaskConical, LayoutDashboard, LogOut, Menu, Moon, Power, Settings2, Sparkles, History, Stethoscope, Sun, Wrench, X,
+  type LucideIcon, Activity, Bell, BellRing, Boxes, ChartLine, ChartScatter, Droplets, Leaf, Cpu, FileText, FlaskConical, LayoutDashboard, LogOut, Menu, Moon, Power, Settings2, Sparkles, History, Stethoscope, Sun, Wrench, X,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
@@ -35,6 +35,9 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
     { to: '/diagnostico', label: 'Diagnóstico de datos', icon: Stethoscope },
     { to: '/laboratorio', label: 'Laboratorio virtual', icon: FlaskConical },
     { to: '/historico', label: 'Históricos', icon: ChartLine },
+    { to: '/analisis', label: 'Análisis avanzado', icon: ChartScatter },
+    { to: '/riego', label: 'Análisis de riego', icon: Droplets },
+    { to: '/sostenibilidad', label: 'Sostenibilidad', icon: Leaf },
   ] },
   { title: 'Gestión', items: [
     { to: '/alertas', label: 'Alertas y eventos', icon: Bell },

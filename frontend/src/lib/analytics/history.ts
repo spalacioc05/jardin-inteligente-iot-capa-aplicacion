@@ -21,7 +21,7 @@ export const MAX_SERIES_POINTS = 5000
 export function chooseBucketS(spanMs: number, maxPoints = 1000, minS = 10): number {
   const wanted = Math.max(1, spanMs / 1000) / Math.max(10, Math.min(maxPoints, MAX_SERIES_POINTS - 1))
   for (const b of BUCKETS_S) if (b >= wanted && b >= minS) return b
-  return BUCKETS_S[BUCKETS_S.length - 1]
+  return 86_400
 }
 
 export interface Pt {
@@ -298,4 +298,14 @@ export function temporalCoverage(points: Pt[], fromMs: number, toMs: number, buc
     gaps: gaps.sort((x, y) => y.buckets - x.buckets || x.fromMs - y.fromMs),
     longestGapMs: gaps.reduce((m, g) => Math.max(m, g.buckets * b), 0), bucketS,
   }
+}
+
+/** Mapa de presencia por hora (0 = sin muestras en el intervalo, 1 = con muestras): el promedio de la celda es la cobertura de esa hora. */
+export function coverageHeatmap(points: Pt[], fromMs: number, toMs: number, bucketS: number, offsetH = BOGOTA_OFFSET_H): Heatmap {
+  const b = bucketS * 1000
+  const first = Math.floor(fromMs / b) * b
+  const have = new Set(points.filter((p) => p.n > 0).map((p) => p.t))
+  const all: Pt[] = []
+  for (let t = first; t <= toMs; t += b) all.push({ t, v: have.has(t) ? 1 : 0, min: 0, max: 1, n: 1 })
+  return buildHeatmap(all, 'fecha', offsetH)
 }

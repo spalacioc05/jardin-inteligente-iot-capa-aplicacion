@@ -27,6 +27,9 @@ const ReportsPage = lazy(() => import('@/features/reports/ReportsPage'))
 const NotificationsPage = lazy(() => import('@/features/notifications/NotificationsPage'))
 const TimelinePage = lazy(() => import('@/features/timeline/TimelinePage'))
 const MaintenancePage = lazy(() => import('@/features/maintenance/MaintenancePage'))
+const AnalysisPage = lazy(() => import('@/features/analysis/AnalysisPage'))
+const IrrigationPage = lazy(() => import('@/features/irrigation/IrrigationPage'))
+const SustainabilityPage = lazy(() => import('@/features/sustainability/SustainabilityPage'))
 const LabPage = lazy(() => import('@/features/lab/LabPage'))
 
 const PageFallback = () => (
@@ -48,6 +51,9 @@ export const routes = [
       { path: 'gemelo', element: lazyEl(<TwinPage />) },
       { path: 'inteligencia', element: lazyEl(<IntelligencePage />) },
       { path: 'linea-de-tiempo', element: lazyEl(<TimelinePage />) },
+      { path: 'analisis', element: lazyEl(<AnalysisPage />) },
+      { path: 'riego', element: lazyEl(<IrrigationPage />) },
+      { path: 'sostenibilidad', element: lazyEl(<SustainabilityPage />) },
       { path: 'diagnostico', element: lazyEl(<DiagnosticsPage />) },
       { path: 'laboratorio', element: lazyEl(<LabPage />) },
       { path: 'notificaciones', element: lazyEl(<NotificationsPage />) },
