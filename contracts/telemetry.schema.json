@@ -1,0 +1,185 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://jardin-iot.local/contracts/telemetry.schema.json",
+  "title": "Telemetría del jardín (contrato v1, PROPUESTO; identidad = dispositivo + sesión de arranque + secuencia)",
+  "description": "Mensaje de telemetría de la ESP32 hacia la capa de aplicación. Las lecturas inválidas o desconocidas se envían como null (nunca como 0). Campos adicionales se toleran y se ignoran.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "device_id",
+    "sesion_arranque",
+    "secuencia"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "device_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "sesion_arranque": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Identificador del arranque actual del dispositivo (p. ej. un valor aleatorio generado al iniciar). Cambia en cada reinicio. Los adaptadores que no pueden conocerlo sintetizan uno con prefijo `adp-`."
+    },
+    "secuencia": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Contador monótono dentro de la sesión de arranque (se reinicia en cada arranque). La clave de deduplicación es (device_id, sesion_arranque, secuencia)."
+    },
+    "recorded_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "OPCIONAL. Fecha de medición según el reloj del dispositivo, en UTC con zona (p. ej. «Z»). Envíela SÓLO si el reloj está sincronizado (NTP). Si falta, no tiene zona horaria o es inverosímil (< 2020-01-01 o > 10 min en el futuro), el backend NO la usa como medición: guarda `fecha_medicion = NULL`, conserva la fecha de recepción como fecha de referencia y registra el origen (`RECEPCION` o `RELOJ_NO_CONFIABLE`). La fecha de recepción nunca se presenta como medición."
+    },
+    "humedad_suelo": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 100,
+      "description": "% relativo calibrado (no es humedad volumétrica)."
+    },
+    "adc_suelo": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 4095,
+      "description": "ADC filtrado (media móvil de 8)."
+    },
+    "adc_suelo_crudo": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 4095
+    },
+    "distancia_tanque_cm": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 2,
+      "maximum": 400,
+      "description": "Distancia sensor→agua. NO equivale a porcentaje de llenado."
+    },
+    "iluminacion_pct": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 100,
+      "description": "% relativo de la LDR (no son lux)."
+    },
+    "adc_luz": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 4095
+    },
+    "adc_luz_crudo": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 4095
+    },
+    "temperatura_ambiente": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": -40,
+      "maximum": 125,
+      "description": "°C (DHT11)."
+    },
+    "humedad_ambiente": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 100,
+      "description": "% HR (DHT11)."
+    },
+    "bomba": {
+      "type": "boolean"
+    },
+    "iluminacion": {
+      "type": "boolean"
+    },
+    "buzzer": {
+      "type": "boolean"
+    },
+    "indicador": {
+      "enum": [
+        "VERDE",
+        "AMARILLO",
+        "ROJO",
+        null
+      ]
+    },
+    "emergencia": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "bloqueo_tiempo": {
+      "type": "boolean",
+      "description": "Bloqueo temporal: reposo obligatorio o límite de 30 s."
+    },
+    "modo_bomba": {
+      "enum": [
+        "AUTO",
+        "MANUAL",
+        null
+      ]
+    },
+    "modo_iluminacion": {
+      "enum": [
+        "AUTO",
+        "MANUAL",
+        null
+      ]
+    },
+    "config_version": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "calidad": {
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "suelo",
+          "distancia",
+          "luz",
+          "temperatura",
+          "humedad_aire"
+        ]
+      },
+      "additionalProperties": {
+        "enum": [
+          "OK",
+          "INVALIDA",
+          "SIN_DATO"
+        ]
+      }
+    }
+  },
+  "additionalProperties": true
+}

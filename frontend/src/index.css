@@ -1,0 +1,172 @@
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+@import 'tailwindcss';
+
+/* ───────────── Tokens de diseño · Jardín IoT ───────────── */
+:root {
+  --jd-green-700: #166534;
+  --jd-green-800: #14532d;
+  --jd-green-500: #22c55e;
+  --jd-green-50: #eef7f0;
+  --jd-bg: #f6f8f5;
+  --jd-surface: #ffffff;
+  --jd-surface-2: #f1f5f0;
+  --jd-ink: #17251b;
+  --jd-ink-2: #64748b;
+  --jd-border: #e2e8e5;
+  --jd-warn: #d97706;
+  --jd-warn-bg: #fef3e2;
+  --jd-danger: #dc2626;
+  --jd-danger-bg: #fdecec;
+  --jd-water: #0284c7;
+  --jd-temp: #ea580c;
+  --jd-air: #0f766e;
+  --jd-light: #a16207;
+  --jd-ok-bg: #e6f4ea;
+  --jd-sim: #7c3aed;
+  --jd-sim-bg: #f3edff;
+  --jd-sidebar: #14532d;
+  --jd-sidebar-ink: #e7f3ea;
+  --jd-ring: #22c55e;
+  --jd-shadow: 0 1px 2px rgb(20 40 25 / 0.05), 0 1px 1px rgb(20 40 25 / 0.03);
+  --jd-radius: 14px;
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --jd-green-700: #4ade80;
+  --jd-green-800: #bbf7d0;
+  --jd-green-50: #123222;
+  --jd-bg: #0e1511;
+  --jd-surface: #152019;
+  --jd-surface-2: #1b2a21;
+  --jd-ink: #e8f0ea;
+  --jd-ink-2: #9fb0a5;
+  --jd-border: #25362b;
+  --jd-warn: #fbbf24;
+  --jd-warn-bg: #3a2a0c;
+  --jd-danger: #f87171;
+  --jd-danger-bg: #3b1616;
+  --jd-water: #38bdf8;
+  --jd-temp: #fb923c;
+  --jd-air: #2dd4bf;
+  --jd-light: #facc15;
+  --jd-ok-bg: #12301e;
+  --jd-sim: #c4a5ff;
+  --jd-sim-bg: #2a1f45;
+  --jd-sidebar: #0a110d;
+  --jd-sidebar-ink: #d4e3d8;
+  --jd-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --color-bg: var(--jd-bg);
+  --color-surface: var(--jd-surface);
+  --color-surface-2: var(--jd-surface-2);
+  --color-ink: var(--jd-ink);
+  --color-ink-2: var(--jd-ink-2);
+  --color-line: var(--jd-border);
+  --color-brand: var(--jd-green-700);
+  --color-brand-deep: var(--jd-green-800);
+  --color-accent: var(--jd-green-500);
+  --color-brand-soft: var(--jd-green-50);
+  --color-warn: var(--jd-warn);
+  --color-warn-soft: var(--jd-warn-bg);
+  --color-danger: var(--jd-danger);
+  --color-danger-soft: var(--jd-danger-bg);
+  --color-ok-soft: var(--jd-ok-bg);
+  --color-water: var(--jd-water);
+  --color-temp: var(--jd-temp);
+  --color-air: var(--jd-air);
+  --color-light: var(--jd-light);
+  --color-sim: var(--jd-sim);
+  --color-sim-soft: var(--jd-sim-bg);
+  --color-sidebar: var(--jd-sidebar);
+  --color-sidebar-ink: var(--jd-sidebar-ink);
+  --radius-card: var(--jd-radius);
+  --shadow-card: var(--jd-shadow);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background: var(--jd-bg);
+    color: var(--jd-ink);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+  body {
+    min-height: 100dvh;
+    margin: 0;
+  }
+  :focus-visible {
+    outline: 2px solid var(--jd-ring);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--jd-green-500) 30%, transparent);
+  }
+  button,
+  [role='button'],
+  select,
+  summary {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+
+@layer utilities {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  .scroll-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--jd-border) transparent;
+  }
+}
+
+/* Animaciones discretas y funcionales */
+@keyframes jd-fade-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes jd-pulse-ring {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 45%, transparent); }
+  100% { box-shadow: 0 0 0 8px transparent; }
+}
+@keyframes jd-shimmer {
+  100% { transform: translateX(100%); }
+}
+@keyframes jd-drip {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(2px); }
+}
+.jd-enter { animation: jd-fade-up 0.35s ease-out both; }
+.jd-live-dot { animation: jd-pulse-ring 1.8s ease-out infinite; }
+.jd-skeleton { position: relative; overflow: hidden; background: var(--jd-surface-2); }
+.jd-skeleton::after {
+  content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--jd-ink) 6%, transparent), transparent);
+  animation: jd-shimmer 1.4s infinite;
+}
+.jd-alarm { animation: jd-pulse-ring 1.2s ease-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Recharts: tipografía y rejilla discretas */
+.recharts-cartesian-axis-tick-value { font-size: 11px; fill: var(--jd-ink-2); font-variant-numeric: tabular-nums; }
+.recharts-cartesian-grid line { stroke: var(--jd-border); }

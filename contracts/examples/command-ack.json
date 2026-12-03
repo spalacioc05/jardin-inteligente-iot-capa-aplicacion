@@ -1,0 +1,6 @@
+{
+  "command_id": "7c0d3a52-5e1b-4f0e-9a64-3b1f6d2e8c11",
+  "estado": "RECHAZADO",
+  "motivo": "NIVEL_TANQUE_INSUFICIENTE",
+  "bomba": false
+}

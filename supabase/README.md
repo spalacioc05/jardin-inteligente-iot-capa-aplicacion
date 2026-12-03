@@ -1,0 +1,46 @@
+# Supabase · Jardín IoT (modelo de datos v2)
+
+Especificación: [`docs/datos/diccionario-datos.md`](../docs/datos/diccionario-datos.md).
+
+> **Estado: NO ejecutado contra PostgreSQL real.** Las migraciones sólo se verificaron con un
+> analizador sintáctico (libpg_query/`pglast`: sintaxis SQL y cuerpos PL/pgSQL). No se validaron
+> tipos, nombres de columna, RLS ni funciones en una base viva. Antes de usarlas en un proyecto
+> real, aplíquelas en un entorno de prueba (`supabase start` + `supabase db reset`) y ejecute
+> `supabase db lint`.
+
+## Orden de migraciones (`supabase/migrations/`)
+
+| # | Archivo | Contenido |
+|---|---|---|
+| 1 | `20261203000001_catalogos.sql` | esquemas lógicos + catálogos y sus datos iniciales (ids estables) |
+| 2 | `20261203000002_nucleo.sql` | dispositivo, sesión de arranque, mensaje crudo, telemetría, estado actual, configuración versionada, comandos, eventos/alertas, auditoría, perfiles + triggers de integridad |
+| 3 | `20261203000003_calidad_y_semantica.sql` | `tbl_error_calidad` y vistas `semantic_schema` (security_invoker) |
+| 4 | `20261203000004_seguridad_rls.sql` | funciones de autorización, RLS forzada y políticas `pol_*` |
+| 5 | `20261203000005_api_rpc.sql` | vistas y RPC de usuario en `api_schema` |
+| 6 | `20261203000006_puente_y_retencion.sql` | RPC `fn_puente_*` (service_role) y `fn_depurar_datos` |
+| 7 | `20261203000007_privilegios_y_realtime.sql` | revocación total + GRANT explícito, publicación Realtime |
+
+Los catálogos viven en la migración 1 (no en `seed.sql`), por lo que existen tras `db reset` y `db push`.
+`seed.sql` no crea usuarios ni secretos (sólo un dispositivo simulado opcional con `app.seed_demo`).
+
+## Cómo aplicarlas (lo hace la persona responsable del proyecto)
+
+```bash
+supabase link --project-ref <ref>      # proyecto propio; no hay valores reales en el repositorio
+supabase db push                       # aplica las migraciones pendientes en orden
+```
+
+Después: invitar usuarios desde el panel (el registro abierto está desactivado), promover al primer
+administrador y crear membresías (ver comentarios de `seed.sql`).
+**Dashboard → Settings → API → Exposed schemas: dejar sólo `api_schema`** (el `config.toml` lo hace en local;
+en un proyecto alojado debe configurarse manualmente).
+
+## Seguridad
+
+* `anon` no tiene ningún acceso. `authenticated` sólo lee (RLS) y ejecuta las `fn_*` de usuario.
+* `core_schema`, `raw_schema`, `catalog_schema`, `quality_schema` y `semantic_schema` no se exponen por PostgREST.
+  Excepción de privilegio documentada: `authenticated` tiene `SELECT` (filtrado por RLS) sobre las tablas que
+  leen las vistas `security_invoker` y sobre las tres tablas publicadas en Realtime.
+* `raw_schema.tbl_mensaje_crudo`: RLS forzada, sin políticas ni GRANT.
+* El puente usa la clave **secreta** (`service_role`) sólo desde el backend, por variable de entorno
+  (`SUPABASE_SECRET_KEY`). El navegador usa únicamente la clave pública.

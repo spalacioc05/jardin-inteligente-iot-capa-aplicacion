@@ -1,0 +1,158 @@
+import {
+  Activity, Bell, ChartLine, Cpu, LayoutDashboard, LogOut, Menu, Moon, Power, Settings2, Sun, X,
+} from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Brand } from '@/components/Logo'
+import { ConnectionPill, DataOriginBadge, LiveDot, SimulationBanner } from '@/components/status'
+import { Button } from '@/components/ui/button'
+import { Select } from '@/components/ui/field'
+import { Skeleton } from '@/components/ui/skeleton'
+import { ErrorState } from '@/components/ui/states'
+import { cn } from '@/lib/cn'
+import { env } from '@/lib/env'
+import { useAuth } from '@/hooks/useAuth'
+import { useDevices } from '@/hooks/useDevices'
+import { useRealtimeState } from '@/hooks/useRealtime'
+import { useStatus } from '@/hooks/queries'
+import { useTheme } from '@/hooks/useTheme'
+import { service } from '@/services'
+import { useQueryClient } from '@tanstack/react-query'
+import { AlertTriangle } from 'lucide-react'
+
+const NAV = [
+  { to: '/', label: 'Resumen', icon: LayoutDashboard, end: true },
+  { to: '/monitoreo', label: 'Monitorización', icon: Activity },
+  { to: '/control', label: 'Control manual', icon: Power },
+  { to: '/configuracion', label: 'Configuración', icon: Settings2 },
+  { to: '/historico', label: 'Históricos', icon: ChartLine },
+  { to: '/alertas', label: 'Alertas y eventos', icon: Bell },
+  { to: '/dispositivos', label: 'Dispositivos', icon: Cpu },
+]
+
+function NavList({ onNavigate }: { onNavigate?: () => void }) {
+  return (
+    <nav aria-label="Navegación principal" className="flex flex-col gap-1">
+      {NAV.map(({ to, label, icon: Icon, end }) => (
+        <NavLink
+          key={to}
+          to={to}
+          end={end}
+          onClick={onNavigate}
+          className={({ isActive }) =>
+            cn(
+              'group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-sidebar-ink/75 transition-colors hover:bg-white/10 hover:text-white',
+              isActive && 'bg-white/14 text-white shadow-[inset_3px_0_0_var(--jd-green-500)]',
+            )
+          }
+        >
+          <Icon className="size-[18px] shrink-0" aria-hidden />
+          {label}
+        </NavLink>
+      ))}
+    </nav>
+  )
+}
+
+function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
+  const { principal } = useAuth()
+  return (
+    <div className="flex h-full flex-col gap-6 bg-sidebar p-4 text-sidebar-ink">
+      <Brand className="px-1.5 pt-1 text-white" />
+      <NavList onNavigate={onNavigate} />
+      <div className="mt-auto space-y-2 rounded-xl bg-white/6 p-3 text-xs text-sidebar-ink/80">
+        <p className="font-medium text-white">{service.label}</p>
+        <p>
+          {principal?.local_demo
+            ? 'Modo local de demostración (sólo este equipo).'
+            : principal
+              ? `${principal.actor} · ${{ admin: 'Administrador', operator: 'Operador', viewer: 'Observador' }[principal.role]}`
+              : ''}
+        </p>
+      </div>
+    </div>
+  )
+}
+
+export function AppLayout() {
+  const [open, setOpen] = useState(false)
+  const loc = useLocation()
+  const { devices, selected, select, isLoading, error, refetch } = useDevices()
+  const status = useStatus(selected?.id)
+  const rt = useRealtimeState()
+  const { theme, toggle } = useTheme()
+  const { principal, logout } = useAuth()
+  const qc = useQueryClient()
+
+  useEffect(() => setOpen(false), [loc.pathname])
+  useEffect(() => {
+    document.title = `${NAV.find((n) => (n.end ? loc.pathname === n.to : loc.pathname.startsWith(n.to)))?.label ?? 'Jardín IoT'} · Jardín IoT`
+  }, [loc.pathname])
+
+  const simulated = status.data?.simulated ?? selected?.simulated ?? false
+
+  return (
+    <div className="min-h-dvh lg:grid lg:grid-cols-[260px_1fr]">
+      <a href="#contenido" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2 focus:shadow-lg">Saltar al contenido</a>
+      <aside className="hidden lg:block">
+        <div className="sticky top-0 h-dvh"><Sidebar /></div>
+      </aside>
+
+      {open && (
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menú">
+          <button aria-label="Cerrar menú" className="absolute inset-0 bg-black/45" onClick={() => setOpen(false)} />
+          <div className="jd-enter absolute inset-y-0 left-0 w-[280px] max-w-[85vw]">
+            <Sidebar onNavigate={() => setOpen(false)} />
+            <button onClick={() => setOpen(false)} className="absolute right-3 top-4 rounded-lg p-1.5 text-white/80 hover:bg-white/10" aria-label="Cerrar menú"><X className="size-5" /></button>
+          </div>
+        </div>
+      )}
+
+      <div className="flex min-w-0 flex-col">
+        <header className="sticky top-0 z-30 border-b border-line bg-bg/85 backdrop-blur">
+          <div className="flex items-center gap-2 px-4 py-2.5 sm:gap-3 sm:px-6">
+            <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setOpen(true)} aria-label="Abrir menú"><Menu className="size-5" /></Button>
+            <div className="min-w-0 flex-1">
+              {isLoading ? (
+                <Skeleton className="h-9 w-56" />
+              ) : devices.length ? (
+                <div className="flex items-center gap-2">
+                  <Select aria-label="Dispositivo" className="max-w-[16rem] truncate font-medium" value={selected?.id ?? ''} onChange={(e) => select(e.target.value)}>
+                    {devices.map((d) => (<option key={d.id} value={d.id}>{d.name}{d.simulated ? ' · simulado' : ''}</option>))}
+                  </Select>
+                  <span className="hidden items-center gap-2 md:flex">
+                    {status.data && <ConnectionPill connection={status.data.connection} reason={status.data.connection_reason} />}
+                    <DataOriginBadge simulated={simulated} />
+                  </span>
+                </div>
+              ) : null}
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="hidden items-center gap-1.5 rounded-full px-2.5 py-1 text-xs text-ink-2 sm:flex" title={rt === 'open' ? 'Actualizaciones en tiempo real activas' : 'Reconectando actualizaciones en tiempo real…'}>
+                <LiveDot on={rt === 'open'} />
+                {rt === 'open' ? 'En vivo' : rt === 'connecting' ? 'Conectando…' : 'Sin conexión en vivo'}
+              </span>
+              <Button variant="ghost" size="icon" onClick={toggle} aria-label={theme === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}>
+                {theme === 'dark' ? <Sun className="size-[18px]" /> : <Moon className="size-[18px]" />}
+              </Button>
+              {principal && !principal.local_demo && (
+                <Button variant="ghost" size="icon" onClick={() => { void qc.cancelQueries(); void logout() }} aria-label="Cerrar sesión"><LogOut className="size-[18px]" /></Button>
+              )}
+            </div>
+          </div>
+          {principal?.local_demo && (
+            <div className="flex items-center gap-2 border-t border-line bg-warn-soft px-4 py-1.5 text-xs text-warn sm:px-6" data-testid="local-demo-banner">
+              <AlertTriangle className="size-3.5 shrink-0" aria-hidden />
+              Modo local de demostración: sin autenticación, accesible sólo desde este equipo ({env.dataSource === 'local' ? 'localhost' : ''}).
+            </div>
+          )}
+          {simulated && <SimulationBanner />}
+        </header>
+
+        <main id="contenido" className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-6 sm:px-6 lg:py-8" tabIndex={-1}>
+          {error ? <ErrorState error={error} onRetry={refetch} title="No se pudo cargar la lista de dispositivos" /> : <Outlet />}
+        </main>
+      </div>
+    </div>
+  )
+}

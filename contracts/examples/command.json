@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "command_id": "7c0d3a52-5e1b-4f0e-9a64-3b1f6d2e8c11",
+  "device_id": "ESP32_Jardin_Nodo1",
+  "comando": "RIEGO_MANUAL",
+  "estado": "ON",
+  "duracion_s": 10,
+  "expires_at": "2026-12-03T15:00:20Z"
+}

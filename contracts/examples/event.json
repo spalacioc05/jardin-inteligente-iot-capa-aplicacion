@@ -1,0 +1,11 @@
+{
+  "event_uid": "ESP32_Jardin_Nodo1:boot_7f3a9c:1284:TANK_EMERGENCY:",
+  "device_id": "ESP32_Jardin_Nodo1",
+  "type": "TANK_EMERGENCY",
+  "severity": "critical",
+  "message": "Emergencia del tanque: distancia 7.5 cm (> 5 cm).",
+  "details": { "distancia_cm": 7.5 },
+  "occurred_at": "2026-12-03T15:00:00Z",
+  "simulated": false,
+  "source": "mqtt"
+}

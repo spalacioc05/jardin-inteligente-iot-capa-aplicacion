@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "device_id": "ESP32_Jardin_Nodo1",
+  "sesion_arranque": "boot_7f3a9c",
+  "secuencia": 1284,
+  "recorded_at": "2026-12-03T15:00:00Z",
+  "humedad_suelo": 35.2,
+  "temperatura_ambiente": 24.5,
+  "humedad_ambiente": 68,
+  "distancia_tanque_cm": 3.2,
+  "iluminacion_pct": 2.1,
+  "bomba": true,
+  "iluminacion": true,
+  "buzzer": false,
+  "indicador": "VERDE",
+  "emergencia": false,
+  "bloqueo_tiempo": false
+}

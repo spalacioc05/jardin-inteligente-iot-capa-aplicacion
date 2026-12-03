@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://jardin-iot.local/contracts/command.schema.json",
+  "title": "Orden hacia el dispositivo (contrato v1, PROPUESTO)",
+  "description": "Publicada en jardin/comandos (QoS 1, retain=false) o enviada por POST /api/commands. Debe ignorarse si expires_at ya pasó o si command_id ya fue ejecutado. La orden NO está ejecutada hasta que llegue la confirmación (command-ack).",
+  "type": "object",
+  "required": ["schema_version", "command_id", "device_id", "comando", "estado", "expires_at"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "command_id": { "type": "string", "format": "uuid", "description": "UUID generado por quien crea la orden (idempotencia end-to-end)." },
+    "device_id": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "comando": { "enum": ["RIEGO_MANUAL", "ILUMINACION_MANUAL", "MODO_BOMBA", "MODO_ILUMINACION"] },
+    "estado": { "enum": ["ON", "OFF", "AUTO", "MANUAL"] },
+    "duracion_s": { "type": ["integer", "null"], "minimum": 1, "maximum": 30, "description": "Sólo RIEGO_MANUAL con estado ON. Máximo = límite crítico de 30 s." },
+    "expires_at": { "type": "string", "format": "date-time" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "comando": { "enum": ["RIEGO_MANUAL", "ILUMINACION_MANUAL"] } } },
+      "then": { "properties": { "estado": { "enum": ["ON", "OFF"] } } }
+    },
+    {
+      "if": { "properties": { "comando": { "enum": ["MODO_BOMBA", "MODO_ILUMINACION"] } } },
+      "then": { "properties": { "estado": { "enum": ["AUTO", "MANUAL"] } } }
+    },
+    {
+      "if": { "required": ["duracion_s"], "properties": { "duracion_s": { "type": "integer" } } },
+      "then": { "properties": { "comando": { "const": "RIEGO_MANUAL" }, "estado": { "const": "ON" } } }
+    }
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "CommandRequest": {
+      "title": "Solicitud desde la aplicación (POST /api/v1/devices/{id}/commands)",
+      "type": "object",
+      "required": ["comando", "estado"],
+      "properties": {
+        "command_id": { "type": ["string", "null"], "format": "uuid", "description": "Opcional: UUID que actúa como clave de idempotencia." },
+        "comando": { "enum": ["RIEGO_MANUAL", "ILUMINACION_MANUAL", "MODO_BOMBA", "MODO_ILUMINACION"] },
+        "estado": { "enum": ["ON", "OFF", "AUTO", "MANUAL"] },
+        "duracion_s": { "type": ["integer", "null"], "minimum": 1, "maximum": 30 },
+        "ttl_s": { "type": ["integer", "null"], "minimum": 2, "maximum": 120 }
+      },
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "device_id": "ESP32_Jardin_Nodo1",
+  "version": 3,
+  "values": {
+    "umbral_humedad_suelo_pct": 50,
+    "umbral_iluminacion_pct": 3,
+    "duracion_manual_s": 10,
+    "intervalo_telemetria_s": 5
+  }
+}

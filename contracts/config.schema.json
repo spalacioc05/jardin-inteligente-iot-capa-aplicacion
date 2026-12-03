@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://jardin-iot.local/contracts/config.schema.json",
+  "title": "Configuración del dispositivo (contrato v1, PROPUESTO)",
+  "description": "Mensaje de configuración (jardin/configuracion/set y /state, PUT y GET /api/config). Sólo contiene parámetros configurables. Los límites críticos (4 cm, 5 cm, 30 s, 5 s) NO son configurables y la ESP32 los aplica siempre.",
+  "type": "object",
+  "required": ["version", "values"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "device_id": { "type": "string" },
+    "version": { "type": "integer", "minimum": 0 },
+    "values": { "$ref": "#/$defs/ConfigValues" },
+    "ok": { "type": "boolean", "description": "En /state: false si el dispositivo rechazó la configuración." },
+    "motivo": { "type": ["string", "null"] }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "ConfigValues": {
+      "type": "object",
+      "properties": {
+        "umbral_humedad_suelo_pct": { "type": "number", "minimum": 0, "maximum": 100, "default": 50 },
+        "umbral_iluminacion_pct": { "type": "number", "minimum": 0, "maximum": 100, "default": 3 },
+        "duracion_manual_s": { "type": "integer", "minimum": 1, "maximum": 30, "default": 10 },
+        "intervalo_telemetria_s": { "type": "integer", "minimum": 2, "maximum": 300, "default": 5 }
+      },
+      "additionalProperties": false
+    },
+    "ConfigState": {
+      "title": "Estado de configuración expuesto por la API (deseada vs. aplicada)",
+      "type": "object",
+      "required": ["device_id", "desired", "desired_version", "status"],
+      "properties": {
+        "device_id": { "type": "string" },
+        "desired": { "$ref": "#/$defs/ConfigValues" },
+        "desired_version": { "type": "integer", "minimum": 1 },
+        "desired_updated_at": { "type": ["string", "null"], "format": "date-time" },
+        "desired_updated_by": { "type": ["string", "null"] },
+        "applied": { "oneOf": [{ "$ref": "#/$defs/ConfigValues" }, { "type": "null" }] },
+        "applied_version": { "type": ["integer", "null"] },
+        "applied_at": { "type": ["string", "null"], "format": "date-time" },
+        "status": { "enum": ["CONFIRMADA", "PENDIENTE", "RECHAZADA", "SIN_CONFIRMAR"] },
+        "reject_reason": { "type": ["string", "null"] },
+        "critical_limits": { "type": "array", "items": { "type": "object" } }
+      }
+    }
+  }
+}

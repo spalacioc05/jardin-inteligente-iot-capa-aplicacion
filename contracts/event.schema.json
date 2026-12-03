@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://jardin-iot.local/contracts/event.schema.json",
+  "title": "Evento del jardín (contrato v1)",
+  "type": "object",
+  "required": ["device_id", "type", "severity", "message", "occurred_at"],
+  "properties": {
+    "event_uid": { "type": ["string", "null"], "maxLength": 300, "description": "Clave de deduplicación." },
+    "device_id": { "type": "string" },
+    "type": {
+      "enum": [
+        "TANK_EMERGENCY", "TANK_WARNING", "TANK_NORMAL", "SENSOR_FAILURE", "SENSOR_RECOVERED",
+        "PUMP_START", "PUMP_STOP", "LIGHT_ON", "LIGHT_OFF", "DEVICE_OFFLINE", "DEVICE_ONLINE",
+        "CONFIG_CHANGE", "CONFIG_APPLIED", "COMMAND_REJECTED", "SAFETY_BLOCK",
+        "SAFETY_INCONSISTENCY", "MODE_CHANGE", "SYSTEM"
+      ]
+    },
+    "categoria": { "enum": ["ACTUADOR", "ALERTA", "SISTEMA"], "description": "Calculada por el backend a partir del tipo; decide la tabla de destino (tbl_evento_actuador / tbl_alerta / tbl_evento_sistema)." },
+    "severity": { "enum": ["info", "warning", "critical"] },
+    "message": { "type": "string" },
+    "details": { "type": "object" },
+    "occurred_at": { "type": "string", "format": "date-time" },
+    "received_at": { "type": "string", "format": "date-time" },
+    "processed_at": { "type": "string", "format": "date-time" },
+    "simulated": { "type": "boolean" },
+    "source": { "enum": ["simulator", "http", "mqtt", "rainmaker", "none"] }
+  },
+  "additionalProperties": true
+}

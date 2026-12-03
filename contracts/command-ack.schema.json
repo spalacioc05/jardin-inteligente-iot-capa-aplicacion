@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://jardin-iot.local/contracts/command-ack.schema.json",
+  "title": "Confirmación real de una orden (contrato v1, PROPUESTO)",
+  "description": "Emitida por la ESP32 (jardin/comandos/ack o respuesta de POST /api/commands). Sólo esta confirmación convierte una orden en CONFIRMADA.",
+  "type": "object",
+  "required": ["command_id", "estado"],
+  "properties": {
+    "command_id": { "type": "string", "format": "uuid" },
+    "estado": { "enum": ["CONFIRMADO", "RECHAZADO", "FALLIDO", "EXPIRADO"] },
+    "motivo": {
+      "type": ["string", "null"],
+      "description": "Obligatorio si el estado no es CONFIRMADO.",
+      "enum": [
+        "NIVEL_TANQUE_INSUFICIENTE", "EMERGENCIA_TANQUE", "SENSOR_DISTANCIA_INVALIDO",
+        "SENSOR_SUELO_INVALIDO", "SUELO_HUMEDO", "REPOSO_OBLIGATORIO", "BOMBA_YA_ACTIVA",
+        "MODO_AUTOMATICO_ACTIVO", "DURACION_INVALIDA", "COMANDO_EXPIRADO", "COMANDO_DUPLICADO",
+        "COMANDO_NO_SOPORTADO", null
+      ]
+    },
+    "bomba": { "type": ["boolean", "null"], "description": "Estado real de la bomba tras procesar la orden." },
+    "iluminacion": { "type": ["boolean", "null"] }
+  },
+  "if": { "properties": { "estado": { "not": { "const": "CONFIRMADO" } } } },
+  "then": { "required": ["motivo"], "properties": { "motivo": { "type": "string" } } },
+  "additionalProperties": true
+}
