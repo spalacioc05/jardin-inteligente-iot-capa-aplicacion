@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test'
 
-const PORT = 8123
+const PORT = Number(process.env.E2E_PORT ?? 8123)
 const DB = process.env.E2E_DB ?? '/tmp/jardin-e2e.db'
 
 /** Levanta el backend real (simulador, SQLite temporal) sirviendo el frontend compilado. */
