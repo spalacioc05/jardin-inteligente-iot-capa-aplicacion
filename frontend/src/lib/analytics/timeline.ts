@@ -38,7 +38,7 @@ export interface TimelineInput {
   cycles: Cycle[]
   maintenance: MaintenanceEntry[]
   samples: Sample[]
-  soilThreshold: number
+  soilThreshold: number | null
 }
 
 /** Telemetría más cercana ANTES (o en) el instante, dentro de la tolerancia; null si no hay contexto. */
@@ -73,8 +73,8 @@ function explainEvent(e: GardenEvent, ctx: TimelineInput, t: number): Explanatio
   switch (e.type) {
     case 'PUMP_START': {
       if (s?.mode === 'AUTO' && s.soil !== null) {
-        out.push({ text: `Modo reportado: AUTO. Humedad relativa reportada: ${fmt(s.soil)} % (umbral configurado: ${fmt(thr, 0)} %).`, basis: 'reportado' })
-        if (s.soil < thr) out.push({ text: 'En automático la bomba arranca si el suelo está bajo el umbral, el tanque es seguro y no hay reposo obligatorio.', basis: 'regla' })
+        out.push({ text: `Modo reportado: AUTO. Humedad relativa reportada: ${fmt(s.soil)} % (${thr === null ? 'umbral no disponible' : `umbral configurado: ${fmt(thr, 0)} %`}).`, basis: 'reportado' })
+        if (thr !== null && s.soil < thr) out.push({ text: 'En automático la bomba arranca si el suelo está bajo el umbral, el tanque es seguro y no hay reposo obligatorio.', basis: 'regla' })
       } else if (s?.mode === 'MANUAL') {
         const cmd = ctx.commands.find((c) => c.comando === 'RIEGO_MANUAL' && c.estado_solicitado === 'ON' && c.state === 'CONFIRMADO' && Math.abs(Date.parse(c.created_at) - t) <= 60_000)
         out.push(cmd

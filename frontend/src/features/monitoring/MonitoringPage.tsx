@@ -32,7 +32,7 @@ function Trend({ values }: { values: { t: number; v: number | null }[] }) {
   )
 }
 
-function VariablePanel({ id, k, win, threshold }: { id: string; k: VariableKey; win: Win; threshold: number }) {
+function VariablePanel({ id, k, win, threshold }: { id: string; k: VariableKey; win: Win; threshold: number | null }) {
   const v = VARIABLES[k]
   const range = usePresetRange(win)
   const series = useSeries(id, k, range, 240)
@@ -87,7 +87,7 @@ function VariablePanel({ id, k, win, threshold }: { id: string; k: VariableKey; 
               <EmptyState title="Sin datos en este período">Cambie la ventana de tiempo o espere nuevas mediciones.</EmptyState>
             ) : (
               <TimeSeriesChart data={chart} color={v.color} unit={v.unit} digits={v.digits} height={220} label={`${v.label}: serie temporal`}
-                threshold={k === 'humedad_suelo' ? { value: threshold, label: `Umbral ${fmtNumber(threshold, 0)} %` } : undefined}
+                threshold={k === 'humedad_suelo' && threshold !== null ? { value: threshold, label: `Umbral ${fmtNumber(threshold, 0)} %` } : undefined}
                 domain={k === 'humedad_suelo' ? [0, 100] : k === 'iluminacion_pct' || k === 'humedad_ambiente' ? [0, 100] : undefined} />
             )}
           </div>

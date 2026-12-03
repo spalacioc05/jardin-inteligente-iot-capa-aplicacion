@@ -56,11 +56,25 @@ export const useSystem = () =>
 export const useCommands = (id: string | undefined, page = 1, pageSize = 8) =>
   useQuery({ queryKey: ['commands', id, page], queryFn: () => service.listCommands(id!, page, pageSize), enabled: !!id, staleTime: 5_000 })
 
-/** Umbral de humedad vigente en el dispositivo: aplicado si se conoce, si no el deseado. */
-export function useSoilThreshold(id: string | undefined): number {
-  const cfg = useConfig(id).data
-  return (cfg?.applied ?? cfg?.desired)?.umbral_humedad_suelo_pct ?? 50
+/**
+ * Umbrales vigentes: aplicado (confirmado por el dispositivo) si se conoce, si no el deseado (SIN confirmar).
+ * Mientras la configuración no se haya leído (o haya fallado) son `null`: nunca se inventa un valor.
+ */
+export function useThresholds(id: string | undefined) {
+  const q = useConfig(id)
+  const v = q.data?.applied ?? q.data?.desired
+  return {
+    soil: v?.umbral_humedad_suelo_pct ?? null,
+    light: v?.umbral_iluminacion_pct ?? null,
+    /** true = lo confirmó el dispositivo; false = sólo deseado (sin confirmar). */
+    confirmed: !!q.data?.applied,
+    loading: q.isLoading,
+    failed: !!q.error,
+  }
 }
+
+/** Umbral de humedad vigente, o `null` si aún no se conoce. */
+export const useSoilThreshold = (id: string | undefined): number | null => useThresholds(id).soil
 
 export const useQualityErrors = (id: string | undefined, pageSize = 10) =>
   useQuery({

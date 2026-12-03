@@ -284,13 +284,13 @@ export const cloudService: GardenService = {
       adapters: devs.map((d) => ({
         device_id: d.id, kind: d.adapter, simulated: d.simulated, state: 'running' as const,
         connected: d.connection === 'ONLINE', last_message_at: d.last_seen_at, last_error: null,
-        messages_received: 0, invalid_messages: 0, duplicates: 0, reconnects: 0,
+        messages_received: null, invalid_messages: null, duplicates: null, reconnects: null,
         note: 'Estado inferido desde Supabase (view_api_estado_actual); el puente local gestiona el adaptador.',
       })),
       real_adapter_options: {},
       ws_clients: 0,
       cloud_sync: { enabled: true, online: newest ? Date.now() - new Date(newest).getTime() < 45_000 : false, last_success_at: newest },
-      retention_days: 30, persist_interval_s: 10,
+      retention_days: null, persist_interval_s: null,
     }
   },
 
@@ -303,7 +303,7 @@ export const cloudService: GardenService = {
     if (q.to) query = query.lte('fecha_deteccion', q.to)
     const lo = (page - 1) * size
     const { data, count, error } = await query.order('fecha_deteccion', { ascending: false }).range(lo, lo + size - 1)
-    if (error) return { items: [], total: 0, page, page_size: size } // vista no publicada o sin permiso: sin datos
+    if (error) throw new Error('Vista de calidad no publicada o sin permiso en Supabase: no disponible con esta fuente.')
     return { items: (data ?? []).map((r) => toQualityError(r as Row)), total: count ?? 0, page, page_size: size }
   },
   async getInventory(key): Promise<InventoryItem[]> {
@@ -321,7 +321,7 @@ export const cloudService: GardenService = {
       if (q?.from) query = query.gte('fecha_deteccion', q.from)
       if (q?.to) query = query.lte('fecha_deteccion', q.to)
       const { count, error } = await query
-      if (error) return { por_tipo: {}, total: 0 }
+      if (error) throw new Error('Vista de calidad no publicada o sin permiso en Supabase: no disponible con esta fuente.')
       if (count) { por_tipo[t] = count; total += count }
     }
     return { por_tipo, total }

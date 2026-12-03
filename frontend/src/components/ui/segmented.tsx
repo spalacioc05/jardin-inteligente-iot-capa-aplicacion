@@ -1,6 +1,6 @@
 import { cn } from '@/lib/cn'
 
-export function Segmented<T extends string>({ value, onChange, options, label, disabled }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; label: string; disabled?: boolean }) {
+export function Segmented<T extends string>({ value, onChange, options, label, disabled }: { value: T | null; onChange: (v: T) => void; options: { value: T; label: string }[]; label: string; disabled?: boolean }) {
   return (
     <div role="radiogroup" aria-label={label} className="inline-flex rounded-xl border border-line bg-surface-2 p-0.5">
       {options.map((o) => (

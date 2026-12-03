@@ -14,6 +14,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from app.application.ports import Publisher
+from app.domain import constants as C
 from app.domain.catalog import MessageState, MessageType, QualityErrorType
 from app.domain.events import derive_events
 from app.domain.models import (
@@ -529,7 +530,7 @@ class IngestService:
         ctx = PumpContext(
             distance_cm=t.distancia_tanque_cm,
             soil_pct=t.humedad_suelo,
-            soil_threshold_pct=self.thresholds.get(device_id, 50.0),
+            soil_threshold_pct=self.thresholds.get(device_id, C.DEFAULT_SOIL_THRESHOLD_PCT),
             rest_remaining_s=1.0 if t.bloqueo_tiempo else 0.0,
             pump_on=t.bomba,
             pump_mode=t.modo_bomba,

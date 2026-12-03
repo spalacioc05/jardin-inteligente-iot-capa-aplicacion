@@ -20,7 +20,7 @@ export function classifyDistance(d: number | null | undefined): DistanceStatus {
 
 export function pumpBlockers(
   t: Telemetry | null,
-  soilThreshold: number,
+  soilThreshold: number | null,
   opts: { manual: boolean; online: boolean } = { manual: false, online: true },
 ): string[] {
   if (!t) return ['ESTADO_DESCONOCIDO']
@@ -31,7 +31,7 @@ export function pumpBlockers(
   if (tank === 'EMERGENCIA') out.push('EMERGENCIA_TANQUE')
   if (tank === 'INVALIDA') out.push('SENSOR_DISTANCIA_INVALIDO')
   if (t.humedad_suelo === null) out.push('SENSOR_SUELO_INVALIDO')
-  else if (t.humedad_suelo >= soilThreshold) out.push('SUELO_HUMEDO')
+  else if (soilThreshold !== null && t.humedad_suelo >= soilThreshold) out.push('SUELO_HUMEDO')
   if (t.bloqueo_tiempo) out.push('REPOSO_OBLIGATORIO')
   if (opts.manual) {
     if ((t.modo_bomba as Mode | null) === 'AUTO') out.push('MODO_AUTOMATICO_ACTIVO')
@@ -42,7 +42,7 @@ export function pumpBlockers(
 
 export type GardenHealth = 'healthy' | 'attention' | 'emergency' | 'offline' | 'unknown'
 
-export function gardenHealth(connection: string, t: Telemetry | null, soilThreshold: number): {
+export function gardenHealth(connection: string, t: Telemetry | null, soilThreshold: number | null): {
   level: GardenHealth
   title: string
   reasons: string[]
@@ -61,7 +61,7 @@ export function gardenHealth(connection: string, t: Telemetry | null, soilThresh
   if (tank === 'ADVERTENCIA') reasons.push('Nivel del tanque bajo (4–5 cm): bomba bloqueada.')
   const bad = (Object.entries(t.calidad) as [string, string][]).filter(([, q]) => q !== 'OK')
   if (bad.length) reasons.push(`${bad.length} sensor(es) sin lectura válida.`)
-  if (t.humedad_suelo !== null && t.humedad_suelo < soilThreshold) reasons.push('Suelo por debajo del umbral de humedad.')
+  if (soilThreshold !== null && t.humedad_suelo !== null && t.humedad_suelo < soilThreshold) reasons.push('Suelo por debajo del umbral de humedad.')
   if (reasons.length) return { level: 'attention', title: 'Requiere atención', reasons }
   return { level: 'healthy', title: 'Jardín en buen estado', reasons: ['Sensores válidos y tanque en nivel seguro.'] }
 }

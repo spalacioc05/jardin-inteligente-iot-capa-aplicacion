@@ -150,7 +150,7 @@ export default function DevicesPage() {
                       <li key={a.device_id} className="rounded-xl border border-line p-3 text-sm" data-testid="adapter-health">
                         <div className="flex items-center justify-between gap-2"><span className="font-medium text-ink">{ADAPTER_LABEL[a.kind]}</span><Badge tone={a.state === 'running' ? 'ok' : a.state === 'pending_validation' ? 'warn' : 'danger'}>{{ running: 'Activo', stopped: 'Detenido', error: 'Error', pending_validation: 'Pendiente de validación' }[a.state]}</Badge></div>
                         <p className="font-mono text-xs text-ink-2">{a.device_id}</p>
-                        <p className="mt-1 text-xs text-ink-2">Mensajes {a.messages_received} · inválidos {a.invalid_messages} · duplicados {a.duplicates} · reconexiones {a.reconnects}</p>
+                        <p className="mt-1 text-xs text-ink-2">{a.messages_received === null ? 'Contadores del adaptador: no disponibles desde la nube (los gestiona el puente local).' : `Mensajes ${a.messages_received} · inválidos ${a.invalid_messages ?? 'N/D'} · duplicados ${a.duplicates ?? 'N/D'} · reconexiones ${a.reconnects ?? 'N/D'}`}</p>
                         {a.last_error && <p className="mt-1 text-xs text-danger">Último error: {a.last_error}</p>}
                         {a.read_only && <p className="mt-1 text-xs font-medium text-warn" data-testid="adapter-read-only">Sólo lectura: no admite órdenes ni configuración.</p>}
                         {a.details && <SerialDetails d={a.details} />}
@@ -162,7 +162,7 @@ export default function DevicesPage() {
                 {system.data && (
                   <p className="mt-3 text-xs text-ink-2" data-testid="sync-info">
                     Sincronización cloud: {system.data.cloud_sync.enabled ? (system.data.cloud_sync.online ? `al día · ${system.data.cloud_sync.pending ?? 0} en cola` : `sin conexión · ${system.data.cloud_sync.pending ?? 0} en cola${system.data.cloud_sync.last_error ? ` · ${system.data.cloud_sync.last_error}` : ''}`) : 'no activa (modo local)'}.
-                    Retención: {system.data.retention_days} días; filas consolidadas cada {system.data.persist_interval_s} s.
+                    {system.data.retention_days === null ? 'Retención: no informada por esta fuente.' : `Retención: ${system.data.retention_days} días; filas consolidadas cada ${system.data.persist_interval_s ?? 'N/D'} s.`}
                   </p>
                 )}
               </CardBody>
@@ -244,6 +244,7 @@ export default function DevicesPage() {
                 {!cfg ? <Skeleton className="h-16 w-full" /> : (
                   <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm">
                     <dt className="text-ink-2">Versión deseada / aplicada</dt><dd className="text-right tabular text-ink">v{cfg.desired_version} / {cfg.applied_version === null ? '—' : `v${cfg.applied_version}`}</dd>
+                    <dt className="text-ink-2">Valores {cfg.applied ? 'aplicados' : 'deseados (sin confirmar por el dispositivo)'}</dt><dd />
                     <dt className="text-ink-2">Umbral humedad</dt><dd className="text-right tabular text-ink">{(cfg.applied ?? cfg.desired).umbral_humedad_suelo_pct} %</dd>
                     <dt className="text-ink-2">Umbral iluminación</dt><dd className="text-right tabular text-ink">{(cfg.applied ?? cfg.desired).umbral_iluminacion_pct} %</dd>
                     <dt className="text-ink-2">Estado</dt><dd className="text-right text-ink">{cfg.status}</dd>

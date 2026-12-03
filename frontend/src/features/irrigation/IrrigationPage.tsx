@@ -137,7 +137,7 @@ export default function IrrigationPage() {
               <>
                 <p className="text-sm text-ink" data-testid="humidity-summary">
                   {humSummary.n === 0 ? 'Ningún ciclo tiene lecturas de humedad cercanas antes y después: no se puede calcular la variación.'
-                    : <>Variación media: <b className="tabular">{signed(humSummary.mean ?? 0, 1)} pp</b> en {humSummary.n} de {hum.length} ciclos con datos; la humedad subió en {humSummary.rising} ({fmtNumber((humSummary.share ?? 0) * 100, 0)} %). Umbral configurado: {threshold} %.</>}
+                    : <>Variación media: <b className="tabular">{signed(humSummary.mean ?? 0, 1)} pp</b> en {humSummary.n} de {hum.length} ciclos con datos; la humedad subió en {humSummary.rising} ({fmtNumber((humSummary.share ?? 0) * 100, 0)} %). {threshold === null ? 'Umbral no disponible.' : `Umbral configurado: ${threshold} %.`}</>}
                 </p>
                 {bucketS > 300 && <p className="mt-1 text-xs text-warn">Con intervalos de {bucketS / 60} min varios ciclos comparten intervalo: lea la variación como tendencia, no como el efecto de un ciclo concreto.</p>}
                 <div className="mt-3 overflow-x-auto scroll-thin"><table className="w-full min-w-[34rem] text-sm" data-testid="cycle-table">

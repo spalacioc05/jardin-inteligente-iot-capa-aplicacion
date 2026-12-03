@@ -101,11 +101,11 @@ function ReportDocument({ r }: { r: Report }) {
 
 export default function ReportsPage() {
   const [hours, setHours] = useState(2)
-  const { selected, status, tel, analysis, soilThreshold, lightThreshold, simulated } = useIntelligence(hours)
+  const { selected, status, tel, analysis, soilThreshold, lightThreshold, thresholdsMissing, simulated } = useIntelligence(hours)
   const [sections, setSections] = useState<ReportSections>(ALL_SECTIONS)
 
   const report = useMemo(() => {
-    if (!selected || !status.data || !tel.data || !analysis) return null
+    if (!selected || !status.data || !tel.data || !analysis || soilThreshold === null || lightThreshold === null) return null
     const rows = tel.data.items.filter((x) => x.simulated === simulated) // un solo origen
     const nowMs = tel.dataUpdatedAt
     const first = analysis.samples[0], last = analysis.samples[analysis.samples.length - 1]
@@ -118,6 +118,7 @@ export default function ReportsPage() {
 
   if (!selected) return <EmptyState title="Sin dispositivo seleccionado">Seleccione un dispositivo para generar su informe.</EmptyState>
   if (tel.error) return <ErrorState error={tel.error} onRetry={() => void tel.refetch()} title="No se pudo cargar la telemetría reciente" />
+  if (thresholdsMissing) return <EmptyState title="Umbrales no disponibles">No se pudo leer la configuración del dispositivo; sin umbrales no se genera el informe.</EmptyState>
   if (!report) return <div className="space-y-4"><Skeleton className="h-24" /><Skeleton className="h-96" /></div>
 
   const toggle = (k: keyof ReportSections) => setSections((s) => ({ ...s, [k]: !s[k] }))

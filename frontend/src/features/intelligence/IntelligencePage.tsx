@@ -52,11 +52,12 @@ function Kpi({ label, value, hint }: { label: string; value: string; hint?: stri
 
 export default function IntelligencePage() {
   const [hours, setHours] = useState(2)
-  const { selected, tel, analysis, soilThreshold, simulated } = useIntelligence(hours)
+  const { selected, tel, analysis, soilThreshold, thresholdsMissing, simulated } = useIntelligence(hours)
 
   if (!selected) return <EmptyState title="Sin dispositivo seleccionado">Seleccione un dispositivo para ver su análisis.</EmptyState>
   if (tel.error) return <ErrorState error={tel.error} onRetry={() => void tel.refetch()} title="No se pudo cargar la telemetría reciente" />
-  if (!analysis) return <div className="space-y-4"><Skeleton className="h-24" /><Skeleton className="h-72" /><Skeleton className="h-48" /></div>
+  if (thresholdsMissing) return <EmptyState title="Umbrales no disponibles">No se pudo leer la configuración del dispositivo; sin umbrales no se calculan ciclos, predicciones ni recomendaciones.</EmptyState>
+  if (!analysis || soilThreshold === null) return <div className="space-y-4"><Skeleton className="h-24" /><Skeleton className="h-72" /><Skeleton className="h-48" /></div>
 
   const { samples, cycles, prediction, recs, chart, water } = analysis
   const first = samples[0]

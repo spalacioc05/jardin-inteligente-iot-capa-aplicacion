@@ -93,8 +93,9 @@ export default function ControlPage() {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => { const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i) }, [])
 
-  const manualDuration = (config.data?.applied ?? config.data?.desired)?.duracion_manual_s ?? 10
-  const form = useForm<{ duracion_s: number }>({ resolver: zodResolver(durationSchema) as never, values: { duracion_s: manualDuration } })
+  const manualDuration = (config.data?.applied ?? config.data?.desired)?.duracion_manual_s ?? null
+  // sin configuración leída el campo queda vacío (no se precarga un valor supuesto)
+  const form = useForm<{ duracion_s: number }>({ resolver: zodResolver(durationSchema) as never, values: { duracion_s: (manualDuration ?? '') as number } })
 
   if (!selected) return <EmptyState title="Seleccione un dispositivo" />
   if (status.error && !status.data) return <ErrorState error={status.error} onRetry={() => void status.refetch()} />
@@ -115,7 +116,7 @@ export default function ControlPage() {
   const readOnly = !cap.supports('RIEGO_MANUAL') && !cap.supports('ILUMINACION_MANUAL') && cap.capability.validatedWithHardware && (s?.adapter ?? selected.adapter) === 'serial_usb'
   const noSupport = readOnly ? ['FUENTE_SOLO_LECTURA'] : []
   const pumpAvail = controlAvailability({ canControl, online, blockers: blockers.filter((b) => b !== 'DISPOSITIVO_DESCONECTADO'), extra: noSupport })
-  const lightAvail = controlAvailability({ canControl, online, extra: [...(lightMode !== 'MANUAL' ? ['LUZ_EN_AUTOMATICO'] : []), ...noSupport] })
+  const lightAvail = controlAvailability({ canControl, online, extra: [...(lightMode === 'AUTO' ? ['LUZ_EN_AUTOMATICO'] : []), ...noSupport] })
   const stopAvail = controlAvailability({ canControl, online, extra: [...(t?.bomba ? [] : ['BOMBA_APAGADA']), ...noSupport] })
   const pumpModeOk = cap.supports('MODO_BOMBA')
   const lightModeOk = cap.supports('MODO_ILUMINACION')
@@ -143,12 +144,13 @@ export default function ControlPage() {
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-sm font-medium text-ink">Modo de operación</span>
-                  <Segmented<Mode> label="Modo de la bomba" value={pumpMode ?? 'AUTO'} disabled={!canControl || !online || modeRunner.sending || !pumpModeOk || readOnly}
+                  <Segmented<Mode> label="Modo de la bomba" value={pumpMode} disabled={!canControl || !online || modeRunner.sending || !pumpModeOk || readOnly}
                     onChange={(m) => modeRunner.run({ comando: 'MODO_BOMBA', estado: m })} options={[{ value: 'AUTO', label: 'Automático' }, { value: 'MANUAL', label: 'Manual' }]} />
                 </div>
+                {pumpMode === null && <p className="text-xs text-ink-2" data-testid="pump-mode-unknown">Modo no reportado por el dispositivo.</p>}
                 <RequestedVsConfirmed view={pumpView} testId="pump-state" />
                 <form className="space-y-3" noValidate onSubmit={form.handleSubmit((v) => setConfirming(v.duracion_s))}>
-                  <Field label="Duración del riego (segundos)" htmlFor="duracion_s" hint={`Entre 1 y ${PUMP_MAX_S} s. Propuesta de la configuración: ${manualDuration} s.`} error={form.formState.errors.duracion_s?.message}>
+                  <Field label="Duración del riego (segundos)" htmlFor="duracion_s" hint={`Entre 1 y ${PUMP_MAX_S} s. ${manualDuration === null ? 'Configuración no disponible: indique la duración.' : `Propuesta de la configuración: ${manualDuration} s.`}`} error={form.formState.errors.duracion_s?.message}>
                     <Input id="duracion_s" type="number" inputMode="numeric" min={1} max={PUMP_MAX_S} aria-invalid={!!form.formState.errors.duracion_s} disabled={!canControl} {...form.register('duracion_s')} />
                   </Field>
                   <div className="flex flex-wrap gap-2">
@@ -185,9 +187,10 @@ export default function ControlPage() {
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-sm font-medium text-ink">Modo de operación</span>
-                  <Segmented<Mode> label="Modo de la iluminación" value={lightMode ?? 'AUTO'} disabled={!canControl || !online || modeRunner.sending || !lightModeOk || readOnly}
+                  <Segmented<Mode> label="Modo de la iluminación" value={lightMode} disabled={!canControl || !online || modeRunner.sending || !lightModeOk || readOnly}
                     onChange={(m) => modeRunner.run({ comando: 'MODO_ILUMINACION', estado: m })} options={[{ value: 'AUTO', label: 'Automático' }, { value: 'MANUAL', label: 'Manual' }]} />
                 </div>
+                {lightMode === null && <p className="text-xs text-ink-2" data-testid="light-mode-unknown">Modo no reportado por el dispositivo.</p>}
                 <RequestedVsConfirmed view={lightView} testId="light-state" />
                 <div className="flex flex-wrap gap-2">
                   <Button variant="primary" aria-describedby="light-block-reasons" disabled={!lightAvail.allowed || !!t?.iluminacion} loading={light.sending} onClick={() => light.run({ comando: 'ILUMINACION_MANUAL', estado: 'ON' })} data-testid="light-on">Encender</Button>

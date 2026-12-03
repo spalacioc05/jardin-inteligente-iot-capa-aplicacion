@@ -111,11 +111,11 @@ export default function HistoryPage() {
         ))}
         <Card className="p-4" data-testid="stat-cycles">
           <p className="flex items-center gap-1.5 text-xs text-ink-2"><Droplets className="size-3.5" />Ciclos de riego</p>
-          <p className="mt-1 text-2xl font-semibold tabular text-ink">{summary.isLoading ? <Skeleton className="h-7 w-10" /> : pump?.cycles ?? 0}</p>
+          <p className="mt-1 text-2xl font-semibold tabular text-ink">{summary.isLoading ? <Skeleton className="h-7 w-10" /> : pump ? pump.cycles : <span className="text-ink-2">N/D</span>}</p>
         </Card>
         <Card className="p-4" data-testid="stat-pump-time">
           <p className="flex items-center gap-1.5 text-xs text-ink-2"><Timer className="size-3.5" />Bomba activa</p>
-          <p className="mt-1 text-2xl font-semibold tabular text-ink">{summary.isLoading ? <Skeleton className="h-7 w-16" /> : fmtDuration(pump?.active_seconds ?? 0)}</p>
+          <p className="mt-1 text-2xl font-semibold tabular text-ink">{summary.isLoading ? <Skeleton className="h-7 w-16" /> : pump ? fmtDuration(pump.active_seconds) : <span className="text-ink-2">N/D</span>}</p>
           {pump && pump.active_seconds > 0 && (
             <p className="mt-1 flex items-start gap-1 text-[11px] text-ink-2" title={pump.note}><Waves className="mt-0.5 size-3 shrink-0" />≈ {fmtNumber(pump.estimated_water_l, 1)} L <span className="font-medium">(estimación, no medición)</span></p>
           )}

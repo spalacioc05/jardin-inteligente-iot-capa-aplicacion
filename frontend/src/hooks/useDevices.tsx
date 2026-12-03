@@ -29,8 +29,9 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!devices.length) return
     if (selectedId && devices.some((d) => d.id === selectedId)) return
-    // por defecto: un dispositivo en línea; si no, el primero configurado
-    const pick = devices.find((d) => d.connection === 'ONLINE') ?? devices.find((d) => d.configured) ?? devices[0]!
+    // por defecto: primero el dispositivo REAL en línea, luego cualquier real configurado, luego el simulado
+    const real = devices.filter((d) => !d.simulated)
+    const pick = real.find((d) => d.connection === 'ONLINE') ?? real.find((d) => d.configured) ?? devices.find((d) => d.connection === 'ONLINE') ?? devices.find((d) => d.configured) ?? devices[0]!
     setSelectedId(pick.id)
   }, [devices, selectedId])
 

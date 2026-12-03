@@ -158,13 +158,13 @@ export function DashboardPage() {
       {/* Gráfica + tanque */}
       <section className="grid gap-4 lg:grid-cols-[1.7fr_1fr]">
         <Card>
-          <CardHeader icon={<Droplets className="size-4" />} title="Humedad del suelo · reciente" subtitle={`Umbral configurado: ${fmtNumber(threshold, 0)} % · indicador relativo calibrado`}
+          <CardHeader icon={<Droplets className="size-4" />} title="Humedad del suelo · reciente" subtitle={`${threshold === null ? 'Umbral no disponible' : `Umbral configurado: ${fmtNumber(threshold, 0)} %`} · indicador relativo calibrado`}
             action={<LinkButton variant="ghost" size="sm" to="/historico">Ver histórico <ArrowRight className="size-3.5" /></LinkButton>} />
           <CardBody>
             {live.isLoading ? <Skeleton className="h-60 w-full" /> : live.error ? <ErrorState error={live.error} onRetry={() => void live.refetch()} /> : chartData.length < 2 ? (
               <EmptyState title="Aún no hay suficientes mediciones">La gráfica aparecerá en cuanto lleguen las primeras lecturas.</EmptyState>
             ) : (
-              <TimeSeriesChart data={chartData} color={VARIABLES.humedad_suelo.color} unit="%" digits={1} label="Humedad del suelo en el tiempo con umbral configurado" threshold={{ value: threshold, label: `Umbral ${fmtNumber(threshold, 0)} %` }} domain={[0, 100]} />
+              <TimeSeriesChart data={chartData} color={VARIABLES.humedad_suelo.color} unit="%" digits={1} label="Humedad del suelo en el tiempo con umbral configurado" threshold={threshold === null ? undefined : { value: threshold, label: `Umbral ${fmtNumber(threshold, 0)} %` }} domain={[0, 100]} />
             )}
           </CardBody>
         </Card>
@@ -191,7 +191,7 @@ export function DashboardPage() {
             <CardBody className="space-y-2">
               {critical.isLoading ? <Skeleton className="h-12 w-full" /> : (
                 <>
-                  <div className="flex items-center justify-between rounded-xl bg-surface-2 px-3 py-2 text-sm"><span className="text-ink-2">Alertas e incidencias registradas</span><strong className="tabular text-ink">{critical.data?.total ?? 0}</strong></div>
+                  <div className="flex items-center justify-between rounded-xl bg-surface-2 px-3 py-2 text-sm"><span className="text-ink-2">Alertas e incidencias registradas</span><strong className="tabular text-ink">{critical.data ? critical.data.total : 'N/D'}</strong></div>
                   {health.level === 'emergency' && <p className="flex items-center gap-2 rounded-xl bg-danger-soft px-3 py-2 text-sm text-danger"><AlertOctagon className="size-4 shrink-0" aria-hidden />Emergencia activa: la bomba está bloqueada.</p>}
                   {health.level === 'attention' && <p className="flex items-center gap-2 rounded-xl bg-warn-soft px-3 py-2 text-sm text-warn"><TriangleAlert className="size-4 shrink-0" aria-hidden />{health.reasons[0]}</p>}
                   {(health.level === 'healthy') && <p className="flex items-center gap-2 rounded-xl bg-ok-soft px-3 py-2 text-sm text-brand"><ShieldCheck className="size-4 shrink-0" aria-hidden />Sin alertas activas.</p>}

@@ -171,7 +171,10 @@ class MqttAdapter(DeviceAdapter):
             elif topic == T_CONFIG_STATE:
                 values = ConfigValues.model_validate(data.get("values", {}))
                 await self.sink.on_config_state(
-                    values, int(data["version"]), data.get("ok", True), data.get("motivo")
+                    values,
+                    int(data["version"]),
+                    data.get("ok") is True,
+                    data.get("motivo"),  # sin «ok» explícito no se confirma
                 )
             elif topic == T_STATE:
                 await self.sink.on_connectivity(bool(data.get("online")), data.get("motivo"))

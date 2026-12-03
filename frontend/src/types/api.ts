@@ -243,10 +243,11 @@ export interface AdapterHealth {
   connected: boolean
   last_message_at: string | null
   last_error: string | null
-  messages_received: number
-  invalid_messages: number
-  duplicates: number
-  reconnects: number
+  /** Contadores del adaptador local; `null` = no disponibles desde este origen (modo nube). */
+  messages_received: number | null
+  invalid_messages: number | null
+  duplicates: number | null
+  reconnects: number | null
   note: string | null
   /** La fuente sólo transmite: no admite órdenes ni configuración (USB serial con el firmware actual). */
   read_only?: boolean
@@ -271,8 +272,9 @@ export interface SystemInfo {
   real_adapter_options: Record<string, string | null>
   ws_clients: number
   cloud_sync: CloudSyncState
-  retention_days: number
-  persist_interval_s: number
+  /** `null` = el origen (p. ej. Supabase) no lo informa. */
+  retention_days: number | null
+  persist_interval_s: number | null
 }
 
 export interface Scenario {
