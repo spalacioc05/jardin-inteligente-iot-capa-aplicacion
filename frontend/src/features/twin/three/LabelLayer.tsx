@@ -11,6 +11,7 @@ import { useScene } from './sceneContext'
 export type LabelRefs = MutableRefObject<Partial<Record<TwinComponentId | 'regla', HTMLElement | null>>>
 
 const v = new Vector3()
+const TOUCH_LABELS: readonly TwinComponentId[] = ['sustrato', 'ultrasonico', 'iluminacion']
 
 export function LabelProjector({ refs, enabled }: { refs: LabelRefs; enabled: boolean }) {
   const { explodeRef, selected } = useScene()
@@ -39,12 +40,13 @@ export const labelVisible = (id: TwinComponentId, ctx: { selected: TwinComponent
   return true
 }
 
-export function LabelLayer({ model, selected, hovered, ghost, exploded, refs, onSelect, visible }: { model: TwinModel; selected: TwinComponentId | null; hovered: TwinComponentId | null; ghost: boolean; exploded: boolean; refs: LabelRefs; onSelect: (id: TwinComponentId) => void; visible: boolean }) {
+export function LabelLayer({ model, selected, hovered, ghost, exploded, refs, onSelect, visible, concise }: { model: TwinModel; selected: TwinComponentId | null; hovered: TwinComponentId | null; ghost: boolean; exploded: boolean; refs: LabelRefs; onSelect: (id: TwinComponentId) => void; visible: boolean; concise: boolean }) {
   const vis = deriveVisuals(model)
   if (!visible) return null
   return (
     <div className="pointer-events-none absolute inset-0 z-[5] overflow-hidden" data-testid="twin3d-labels-layer">
-      {PART_IDS.filter((id) => labelVisible(id, { selected, hovered, ghost, exploded })).map((id) => {
+      {PART_IDS.filter((id) => labelVisible(id, { selected, hovered, ghost, exploded })
+        && (!concise || id === selected || TOUCH_LABELS.includes(id))).map((id) => {
         const info = model.components[id]
         const spec = PARTS[id]
         const unknown = vis.unknownIds.includes(id)

@@ -19,6 +19,9 @@ test('busca, guarda especies y perfiles manuales, conserva el historial y cambia
   await page.getByRole('button', { name: 'Guardar planta' }).click()
   await expect(page.getByTestId('current-plant')).toContainText('Echeveria elegans')
   await expect(page.getByTestId('current-plant')).toContainText('Tentativa')
+  await page.getByTestId('current-plant').getByRole('img').evaluate((img) =>
+    (img as unknown as { decode(): Promise<void> }).decode(),
+  )
   if (process.env.E2E_CAPTURAS) {
     const path = process.env.E2E_CAPTURAS_DIR ?? '../docs/capturas'
     await page.evaluate(() => (globalThis as unknown as { scrollTo(x: number, y: number): void }).scrollTo(0, 0))

@@ -240,7 +240,7 @@ export default function TwinViewer3D({ model, selected, onSelect, simulatedLabel
           <Scene model={model} selected={selected} hovered={hovered} onSelect={select} onHover={setHovered} exploded={exploded} ghost={ghost} labels={labels} dark={dark} command={command} onUserMove={() => setView('libre')} labelRefs={labelRefs} plantFamily={plantFamily} interactive={interactive} />
         </Canvas>
 
-        <LabelLayer model={model} selected={selected} hovered={hovered} ghost={ghost} exploded={exploded} refs={labelRefs} onSelect={select} visible={labels} />
+        <LabelLayer model={model} selected={selected} hovered={hovered} ghost={ghost} exploded={exploded} refs={labelRefs} onSelect={select} visible={labels} concise={coarse} />
 
         <div className="pointer-events-none absolute left-2 top-2 z-10 flex flex-col items-start gap-1.5">
           {/* rótulo permanente de origen simulado, DENTRO del visor */}
