@@ -2,6 +2,8 @@ import { defineConfig, devices } from '@playwright/test'
 
 const PORT = Number(process.env.E2E_PORT ?? 8123)
 const DB = process.env.E2E_DB ?? '/tmp/jardin-e2e.db'
+// carpeta de compilación propia por ejecución: permite lanzar dos suites a la vez sin pisarse
+const DIST = process.env.E2E_DIST ?? 'dist'
 
 /** Levanta el backend real (simulador, SQLite temporal) sirviendo el frontend compilado. */
 export default defineConfig({
@@ -15,11 +17,12 @@ export default defineConfig({
   use: { baseURL: `http://127.0.0.1:${PORT}`, trace: 'retain-on-failure' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
-    command: `rm -f ${DB}* && npm run build && cd ../backend && .venv/bin/uvicorn --factory app.main:app_factory --host 127.0.0.1 --port ${PORT}`,
+    command: `rm -f ${DB}* && npm run build -- --outDir ${DIST} --emptyOutDir && cd ../backend && .venv/bin/uvicorn --factory app.main:app_factory --host 127.0.0.1 --port ${PORT}`,
     // Aislamiento total: el .env del repositorio puede traer credenciales de Supabase y un adaptador real.
     // Las variables de entorno tienen prioridad sobre .env, de modo que las pruebas nunca sincronizan
     // con la nube ni hablan con hardware.
     env: {
+      FRONTEND_DIST: DIST.startsWith('/') ? DIST : `${process.cwd()}/${DIST}`,
       DATABASE_URL: `sqlite+aiosqlite:///${DB}`,
       SIMULATOR_LATENCY_S: '0.1',
       SIMULATOR_ENABLED: 'true',
