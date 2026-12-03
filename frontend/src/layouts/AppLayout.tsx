@@ -1,6 +1,6 @@
-import {
-  type LucideIcon, Activity, Bell, BellRing, Boxes, ChartLine, ChartScatter, Droplets, Leaf, Cpu, FileText, FlaskConical, LayoutDashboard, LogOut, Menu, Moon, Power, Settings2, Sparkles, History, Stethoscope, Sun, Wrench, X,
-} from 'lucide-react'
+import { Bell, LogOut, Menu, Moon, Search, Sun, X } from 'lucide-react'
+import { CommandPalette, usePaletteShortcut } from '@/components/CommandPalette'
+import { NAV, NAV_GROUPS } from '@/layouts/nav'
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useNotifications } from '@/features/notifications/useNotifications'
@@ -20,35 +20,6 @@ import { service } from '@/services'
 import { useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle } from 'lucide-react'
 
-interface NavItem { to: string; label: string; icon: LucideIcon; end?: boolean }
-const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
-  { title: 'Operación', items: [
-    { to: '/', label: 'Resumen', icon: LayoutDashboard, end: true },
-    { to: '/gemelo', label: 'Gemelo digital', icon: Boxes },
-    { to: '/monitoreo', label: 'Monitorización', icon: Activity },
-    { to: '/control', label: 'Control manual', icon: Power },
-    { to: '/configuracion', label: 'Configuración', icon: Settings2 },
-  ] },
-  { title: 'Inteligencia', items: [
-    { to: '/inteligencia', label: 'Centro de inteligencia', icon: Sparkles },
-    { to: '/linea-de-tiempo', label: 'Línea de tiempo', icon: History },
-    { to: '/diagnostico', label: 'Diagnóstico de datos', icon: Stethoscope },
-    { to: '/laboratorio', label: 'Laboratorio virtual', icon: FlaskConical },
-    { to: '/historico', label: 'Históricos', icon: ChartLine },
-    { to: '/analisis', label: 'Análisis avanzado', icon: ChartScatter },
-    { to: '/riego', label: 'Análisis de riego', icon: Droplets },
-    { to: '/sostenibilidad', label: 'Sostenibilidad', icon: Leaf },
-  ] },
-  { title: 'Gestión', items: [
-    { to: '/alertas', label: 'Alertas y eventos', icon: Bell },
-    { to: '/notificaciones', label: 'Notificaciones', icon: BellRing },
-    { to: '/mantenimiento', label: 'Mantenimiento', icon: Wrench },
-    { to: '/informes', label: 'Informes', icon: FileText },
-    { to: '/dispositivos', label: 'Dispositivos', icon: Cpu },
-  ] },
-]
-const NAV: NavItem[] = NAV_GROUPS.flatMap((g) => g.items)
-
 function NavList({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <nav aria-label="Navegación principal" className="flex flex-col gap-4">
@@ -65,12 +36,12 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
                 onClick={onNavigate}
                 className={({ isActive }) =>
                   cn(
-                    'group flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-sidebar-ink/75 transition-colors hover:bg-white/10 hover:text-white',
+                    'group flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-sidebar-ink/75 transition-[background,color,transform] duration-150 hover:translate-x-0.5 hover:bg-white/10 hover:text-white',
                     isActive && 'bg-white/14 text-white shadow-[inset_3px_0_0_var(--jd-green-500)]',
                   )
                 }
               >
-                <Icon className="size-[18px] shrink-0" aria-hidden />
+                <Icon className="size-[18px] shrink-0 transition-transform duration-200 group-hover:scale-110" aria-hidden />
                 {item.label}
               </NavLink>
             )
@@ -103,6 +74,8 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
 export function AppLayout() {
   const [open, setOpen] = useState(false)
+  const [palette, setPalette] = useState(false)
+  usePaletteShortcut(() => setPalette((p) => !p))
   const loc = useLocation()
   const { devices, selected, select, isLoading, error, refetch } = useDevices()
   const status = useStatus(selected?.id)
@@ -157,6 +130,11 @@ export function AppLayout() {
               ) : null}
             </div>
             <div className="flex items-center gap-1.5">
+              <button type="button" onClick={() => setPalette(true)} data-testid="palette-open" aria-label="Buscar o ir a… (Ctrl o ⌘ + K)"
+                className="hidden items-center gap-2 rounded-xl border border-line bg-surface px-3 py-1.5 text-xs text-ink-2 transition-colors hover:text-ink md:flex">
+                <Search className="size-3.5" aria-hidden />Buscar o ir a…<kbd className="rounded border border-line px-1 text-[10px]">⌘K</kbd>
+              </button>
+              <Button variant="ghost" size="icon" className="md:hidden" onClick={() => setPalette(true)} aria-label="Buscar o ir a…"><Search className="size-[18px]" /></Button>
               <span className="hidden items-center gap-1.5 rounded-full px-2.5 py-1 text-xs text-ink-2 sm:flex" title={rt === 'open' ? 'Actualizaciones en tiempo real activas' : 'Reconectando actualizaciones en tiempo real…'}>
                 <LiveDot on={rt === 'open'} />
                 {rt === 'open' ? 'En vivo' : rt === 'connecting' ? 'Conectando…' : 'Sin conexión en vivo'}
@@ -182,9 +160,10 @@ export function AppLayout() {
           </div>
         )}
         {simulated && <SimulationBanner />}
+        <CommandPalette open={palette} onOpenChange={setPalette} />
 
         <main id="contenido" className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-6 sm:px-6 lg:py-8" tabIndex={-1}>
-          {error ? <ErrorState error={error} onRetry={refetch} title="No se pudo cargar la lista de dispositivos" /> : <Outlet />}
+          {error ? <ErrorState error={error} onRetry={refetch} title="No se pudo cargar la lista de dispositivos" /> : <div key={loc.pathname} className="jd-page"><Outlet /></div>}
         </main>
       </div>
     </div>
