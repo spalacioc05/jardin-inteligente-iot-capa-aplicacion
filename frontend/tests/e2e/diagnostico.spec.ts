@@ -1,0 +1,28 @@
+/** Diagnóstico de datos contra el backend real (simulador): atribuye el fallo al sensor correcto. */
+import { expect, test } from '@playwright/test'
+
+const API = '/api/v1'
+const SIM = 'SIM_Jardin_Nodo1'
+
+test.afterAll(async ({ request }) => {
+  await request.post(`${API}/devices/${SIM}/simulator/scenario`, { data: { scenario: 'normal' } })
+})
+
+test('un fallo del ultrasónico se atribuye al sensor de distancia y no a los demás', async ({ page, request }) => {
+  await request.post(`${API}/devices/${SIM}/simulator/scenario`, { data: { scenario: 'normal' } })
+  await page.goto('/diagnostico')
+  await expect(page.getByTestId('diag-coverage')).toContainText('mensajes')
+
+  await request.post(`${API}/devices/${SIM}/simulator/scenario`, { data: { scenario: 'fallo_sensor' } })
+  // el simulador emite al cambiar el estado y luego cada 5 s: se espera a tener lecturas inválidas
+  await expect(async () => {
+    await page.reload()
+    await expect(page.getByTestId('sensor-distancia')).not.toHaveAttribute('data-verdict', 'ok')
+  }).toPass({ timeout: 30_000, intervals: [2_000] })
+
+  await expect(page.getByTestId('sensor-suelo')).toHaveAttribute('data-verdict', 'ok')
+  await expect(page.getByTestId('sensor-luz')).toHaveAttribute('data-verdict', 'ok')
+  await expect(page.getByTestId('finding-D-SENS-distancia')).toBeVisible()
+  await expect(page.getByTestId('diag-verdict')).not.toHaveAttribute('data-verdict', 'ok')
+  await expect(page.getByTestId('sensor-distancia')).toContainText('lectura válida')
+})

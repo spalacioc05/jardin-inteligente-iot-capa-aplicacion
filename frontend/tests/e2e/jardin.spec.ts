@@ -13,6 +13,7 @@ const PAGES: Array<[string, string]> = [
   ['/dispositivos', 'Dispositivos'],
   ['/gemelo', 'Gemelo digital'],
   ['/inteligencia', 'Centro de inteligencia'],
+  ['/diagnostico', 'Diagnóstico de datos'],
   ['/laboratorio', 'Laboratorio virtual'],
 ]
 
@@ -91,7 +92,7 @@ test('la exportación CSV usa las tres fechas y la identidad del mensaje', async
 })
 
 test('capturas en escritorio, tableta y móvil (claro y oscuro)', async ({ page }) => {
-  test.setTimeout(120_000) // 6 pantallas × 3 tamaños × 2 temas
+  test.setTimeout(150_000) // 7 pantallas × 3 tamaños × 2 temas
   const sizes = { escritorio: [1440, 900], tableta: [820, 1180], movil: [390, 844] } as const
   const shots: Array<[string, string]> = [
     ['/', 'resumen'],
@@ -99,6 +100,7 @@ test('capturas en escritorio, tableta y móvil (claro y oscuro)', async ({ page 
     ['/historico', 'historico'],
     ['/gemelo', 'gemelo'],
     ['/inteligencia', 'inteligencia'],
+    ['/diagnostico', 'diagnostico'],
     ['/laboratorio', 'laboratorio'],
   ]
   for (const [name, [w, h]] of Object.entries(sizes)) {
