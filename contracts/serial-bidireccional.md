@@ -1,9 +1,8 @@
 # Protocolo serial bidireccional v1 (firmware ⇄ aplicación)
 
-> **ESTADO: IMPLEMENTADO EN UNA RAMA del firmware (`feature/serial-bidireccional`) y en el adaptador de la
-> aplicación; COMPILADO pero NO CARGADO en el montaje físico.** Mientras el firmware instalado sea el anterior,
-> el adaptador `serial_usb` sigue siendo de **sólo lectura** (ver [serial-usb.md](serial-usb.md)). Este contrato es
-> la fuente común de ambos lados; cualquier cambio debe reflejarse en el firmware, el adaptador y sus pruebas.
+> Implementado en `feature/serial-bidireccional` y en el adaptador de aplicación.
+> Validado con PlatformIO y pseudoterminales. El ESP32 del montaje conserva el firmware automático
+> de texto y se usa en modo de lectura. Consulte el [contrato de texto](serial-usb.md) para ese enlace.
 
 ## Principios (no negociables)
 
@@ -14,7 +13,7 @@
    (`cfg: []`); cualquier `cfg.set` se rechaza con `COMANDO_NO_SOPORTADO`.
 3. **Pérdida de comunicación = comportamiento autónomo seguro.** Sin `hb` (latido) durante 5 s, los modos manuales
    vuelven a AUTO y una bomba manual en marcha se detiene.
-4. **La confirmación la emite el firmware** tras LEER el estado real de sus salidas; nunca se inventa.
+4. **La confirmación la emite el firmware** tras leer los GPIO de los relés. Es una lectura eléctrica de los pines. El contacto del relé, el caudal y la corriente requieren observación externa.
 5. **Retrocompatible:** el bloque de texto actual se sigue emitiendo, idéntico. Las líneas JSON empiezan por `{`.
 6. **Arranque seguro:** todo arranca en AUTO, bomba y luz apagadas, sin órdenes manuales pendientes (el estado manual vive sólo en RAM).
 
@@ -105,11 +104,11 @@ aplicación los muestra, no los edita. `clock:false`: sin hora UTC → no hay `r
 | `MODO_BOMBA`/`MODO_ILUMINACION` `MANUAL` | siempre. La bomba queda OFF hasta una orden `RIEGO_MANUAL ON`; la luz conserva su estado actual hasta `ILUMINACION_MANUAL` | — |
 | `RIEGO_MANUAL OFF` | siempre (nunca se bloquea). En AUTO con la bomba en marcha: termina el ciclo y aplica reposo 5 s | — |
 | `RIEGO_MANUAL ON` | `modo_bomba=MANUAL` y nivel válido con 2 ≤ d < 4 cm y no emergencia y suelo válido con humedad < 50 % y sin bloqueo por tiempo/reposo y bomba apagada y `dur_s` 1…30 | `MODO_AUTOMATICO_ACTIVO`, `SENSOR_DISTANCIA_INVALIDO`, `NIVEL_TANQUE_INSUFICIENTE`, `EMERGENCIA_TANQUE`, `SENSOR_SUELO_INVALIDO`, `SUELO_HUMEDO`, `REPOSO_OBLIGATORIO`, `BOMBA_YA_ACTIVA`, `DURACION_INVALIDA` |
-| `ILUMINACION_MANUAL ON/OFF` | `modo_iluminacion=MANUAL` | `MODO_AUTOMATICO_ACTIVO` |
+| `ILUMINACION_MANUAL ON/OFF` | `modo_iluminacion=MANUAL`. Encender además exige una lectura reciente y válida del LDR | `MODO_AUTOMATICO_ACTIVO`, `ESTADO_DESCONOCIDO` |
 
 Durante un riego manual la tarea de control **revalida cada 50 ms** las mismas condiciones: si dejan de cumplirse
 (nivel, suelo, sensor viejo), apaga la bomba y aplica el reposo, igual que en automático. El tope de 30 s y el reposo de 5 s
-son los del firmware (`TIEMPO_MAX_BOMBA_US`, `REPOSO_BOMBA_US`).
+son los del firmware (`TIEMPO_MAX_BOMBA_US`, `REPOSO_BOMBA_US`). El arranque de la bomba conserva las dos muestras consecutivas seguras. La iluminación manual se apaga si el LDR pierde vigencia.
 
 ### Confirmación (`ack`)
 
@@ -128,8 +127,7 @@ antes de `ttl_ms` la aplicación marca `EXPIRADO`/`SIN_CONFIRMACION`; **nunca** 
 
 ### Latido y modos
 
-Mientras algún modo sea `MANUAL`, la aplicación envía `{"v":1,"t":"hb"}` cada 2 s. Si el firmware no recibe ningún `hb`
-**ni orden válida** durante 5 s: modos → AUTO, bomba manual detenida con reposo, y lo refleja el `tel`. `hb` no se
+Mientras algún modo sea `MANUAL`, la aplicación envía `{"v":1,"t":"hb"}` cada 2 s. Cuando pasan 5 s desde el último `hb` o desde la recepción de una orden válida nueva: modos → AUTO, bomba manual detenida con reposo, y lo refleja el `tel`. `hb` no se
 confirma (se ve en `latido_ok`).
 
 ### Cálculo del CRC

@@ -115,30 +115,24 @@ Una base SQLite de desarrollo creada antes del modelo v2 debe borrarse (`backend
 | Elemento | Estado |
 |---|---|
 | Backend, simulador, ingesta, modelo SQLite, API, WebSocket | Implementado y probado (ver `scripts/test.sh`) |
-| Frontend (18 páginas, claro/oscuro, responsivo) | Implementado; Vitest (364) y Playwright (49 pasan, 1 omitido) contra el backend real con el simulador. Nuevas en 2.0: análisis avanzado, riego, sostenibilidad, laboratorio, diagnóstico, línea de tiempo, notificaciones, mantenimiento, informes |
-| Gemelo digital (`/gemelo`) | SVG propio, rehecho según las fotografías del montaje; sigue **en vivo** el estado **reportado** (luz, bomba/manguera, LED, buzzer); lo desconocido no se dibuja como apagado. Matera, bomba y ESP32 son conceptuales; posición de LDR e iluminación por confirmar |
+| Frontend (19 páginas, claro/oscuro, responsivo) | Aplicación local y cloud, con resultados de validación en el [informe de entrega](docs/entrega-2026-12-03.md) |
+| Gemelo digital | Visor 3D en el Resumen y en `/gemelo`, con esquema SVG, inspector y actualización reactiva. Las proporciones del montaje son aproximadas |
+| Mi planta (`/mi-planta`) | 12 especies curadas con fotografía y atribución, búsqueda, perfil manual, historial y representación del grupo botánico en el gemelo |
+| USB serial | Lectura del firmware original y protocolo v1 negociado con el nuevo. El hardware del montaje conserva el firmware original |
 | Centro de inteligencia (`/inteligencia`) | Ciclos de riego, agua **nominal** (240 L/h, no medida), predicción lineal explicable y recomendaciones por reglas. Calculado en el navegador sobre telemetría paginada con ventana de 2–48 h (tope declarado de 20 000 filas), igual en modo local y cloud |
 | Análisis avanzado, riego y sostenibilidad (`/analisis`, `/riego`, `/sostenibilidad`) | Mapa de calor hora×día, dispersión, correlación, comparación de períodos y cobertura sobre series **agregadas** (≤ 5000 puntos; local y Supabase); ciclos de riego desde eventos de bomba; agua **nominal** diaria/semanal con cobertura y limitaciones. Sin ahorro afirmado |
 | Control manual | Solicitado vs reportado, motivos de bloqueo, confirmación del riego y capacidad real del adaptador |
 | Verificado sólo en simulación | Todas las reglas de actuación (4–5 cm, > 5 cm, sensor inválido, luz ≤ 3 %, 30 s / 5 s, suelo 50 %) se probaron contra el **simulador**; no contra el hardware |
-| Migraciones de Supabase (9) | La **9 (mantenimiento) está validada sólo en PostgreSQL local; no aplicada en Cloud**. Las 8 anteriores: Aplicadas en PostgreSQL local y en Supabase Cloud (42 tablas, 18 vistas). `supabase db lint` sólo da avisos benignos. RLS, roles, RPC del puente y exposición de esquemas verificados con JWT reales en la pila **local** (`test_supabase_local_authz.py`, 16 pruebas). **No** se ha automatizado una prueba equivalente contra Cloud |
+| Migraciones de Supabase (13) | Migraciones 10–13 y políticas RLS validadas en PostgreSQL local. Consulte el historial del proyecto enlazado antes de cualquier despliegue |
 | Adaptador MQTT | Probado sólo con un cliente simulado; sin broker ni ESP32 reales |
 | Adaptador HTTP | Contrato **propuesto**; el firmware actual podría no exponerlo |
 | Adaptador RainMaker | Basado en el código del cliente oficial; **pendiente de validación física** |
 | LoRaWAN | Sólo extensibilidad (sin implementación) |
-| Firmware ESP32 / sensores / actuadores | **No probados** desde esta capa; el simulador replica las reglas documentadas |
+| Firmware ESP32 / sensores / actuadores | Firmware compilado y verificado en host y PTY. Validación de sensores, relés y caudal en banco físico pendiente |
 | Mensajes MQTT «propuestos» (ack, configuración, estado) | Requieren soporte del firmware |
 
 Capturas (escritorio, tableta, móvil; claro y oscuro): [`docs/capturas/`](docs/capturas/).
 
-### Despliegue de la migración 9 (NO ejecutada en Cloud)
+### Operación y publicación
 
-Sólo con autorización explícita, tras revisar `supabase/migrations/20261203000009_mantenimiento.sql`:
-
-```bash
-supabase link --project-ref mtfkuygabbgdjhlcmutw
-supabase db push --dry-run     # muestra lo que se aplicaría
-supabase db push               # aplica únicamente la migración pendiente (9)
-```
-
-Mientras no se aplique, la página «Mantenimiento» en la versión desplegada mostrará un aviso claro («falta aplicar la migración 9») y el resto de la aplicación no se ve afectado.
+Consulte los [procedimientos de USB, GitHub, Supabase y Cloudflare](docs/entrega-2026-12-03.md).

@@ -1,18 +1,17 @@
 # Contrato USB serial · ESP32 → aplicación (SÓLO LECTURA)
 
-> **ESTADO: IMPLEMENTADO Y OBSERVADO** con el firmware instalado el 3 dic 2026 (salida real capturada).
-> **NO es bidireccional**: el firmware actual transmite un bloque de texto por segundo y no lee nada del
-> puerto. Ver el diseño opcional de la extensión bidireccional en
-> [serial-bidireccional.md](serial-bidireccional.md) (PROPUESTO; no flasheado).
+> **Firmware instalado:** controlador automático de texto unidireccional observado el 3 dic 2026.
+> El adaptador conserva esa compatibilidad. La rama del firmware añade [protocolo v1](serial-bidireccional.md)
+> y mantiene el mismo bloque de texto. Su validación se realizó en compilación y banco virtual.
 
 ## Enlace
 
 | Parámetro | Valor |
 |---|---|
 | Puerto (macOS) | `/dev/cu.usbserial-0001` (`ls /dev/cu.*`; también `GET /api/v1/adapters/serial/ports`) |
-| Velocidad | 115200 baudios, 8N1, sin control de flujo (coincide con el firmware: «Monitor serie a 115200») |
+| Velocidad | 115200 baudios, 8N1, sin control de flujo (consola UART0) |
 | Dispositivo | `ESP32_Jardin_Nodo1` (identificador estable, `DEVICE_ID`); el simulador es otro dispositivo (`SIM_Jardin_Nodo1`) |
-| Adaptador | `REAL_ADAPTER=serial_usb` → `SerialUsbAdapter` (PySerial 3.5, hilo lector + cola hacia asyncio) |
+| Adaptador | `REAL_ADAPTER=serial_usb` → `SerialUsbAdapter` (PySerial, hilo lector y cola hacia asyncio) |
 | Acceso | exclusivo (`SERIAL_EXCLUSIVE=true`, `TIOCEXCL`): ningún otro lector puede abrirlo mientras el backend lo usa |
 
 ## Formato observado
@@ -58,7 +57,7 @@ Reglas (probadas en `backend/tests/test_serial_usb.py`):
 
 ## Identidad y fecha de medición
 
-El firmware **no** informa sesión de arranque, secuencia ni hora UTC. El adaptador:
+El firmware de texto emite lecturas sin sesión de arranque, secuencia ni hora UTC. El adaptador:
 
 * sintetiza `sesion_arranque = adp-<10 hex>` (marcada `es_sintetica` en la base) y `secuencia` monótona;
 * detecta un reinicio de la placa por el banner de la ROM (`rst:0x…`, `ets Jun  8 2016…`) y abre **otra** sesión (secuencia vuelve a 1);
@@ -74,11 +73,11 @@ bucle asyncio es acotada (descarta lo más antiguo).
 
 ## Seguridad al abrir el puerto
 
-* El adaptador **nunca escribe** en el puerto (la interfaz `SerialLink` no tiene `write`).
-* DTR y RTS se fijan en bajo **antes** de abrir y se reafirman después: en placas con auto-reset (CP210x/CH340) esas líneas gobiernan `EN`/`GPIO0`.
-* Aunque la placa se reiniciara, es seguro: `app_main` deja bomba, luz, buzzer y LED apagados antes de crear tareas, y la bomba sólo arranca tras 2 muestras seguras y reposo de 5 s (protecciones del propio firmware, que siguen siendo la autoridad).
-* Las pruebas automatizadas usan puertos falsos y tramas grabadas: no abren hardware ni sincronizan con Cloud.
+* Con firmware de texto, el adaptador permanece en modo de lectura. Con v1, primero recibe un `tel` y consulta `caps.get`. Una orden requiere `SERIAL_COMMANDS_ENABLED=true` y una capacidad vigente del mismo arranque.
+* DTR y RTS se fijan en bajo antes de abrir y se reafirman al abrir. En placas con auto-reset esas señales gobiernan `EN` y `GPIO0`.
+* El arranque inicializa bomba, luz, buzzer y LED apagados. La tarea de control exige dos muestras seguras para que arranque la bomba y aplica el reposo de 5 s después de una parada.
+* Las pruebas de enlace usan puertos simulados y tramas grabadas.
 
-## Capacidades deshabilitadas
+## Capacidades
 
-`send_command` y `send_config` rechazan siempre (`COMANDO_NO_SOPORTADO`); la API responde `409 DEVICE_READ_ONLY` antes de registrar nada; la interfaz bloquea riego, iluminación y modos y explica por qué. No hay confirmaciones simuladas.
+Con el firmware de texto, la API responde `409 DEVICE_READ_ONLY` a las órdenes. Con v1, la interfaz y el backend habilitan exclusivamente las órdenes declaradas. La configuración remota está bloqueada en ambas versiones. En cuanto el enlace deja de entregar telemetría v1 vigente, se suspenden las órdenes hasta volver a negociar.

@@ -2,13 +2,7 @@
 
 Especificación: [`docs/datos/diccionario-datos.md`](../docs/datos/diccionario-datos.md).
 
-> **Estado:** las 8 migraciones están aplicadas en PostgreSQL local y en Supabase Cloud. Se verificaron
-> con `supabase db lint` (sólo avisos benignos: inicialización `'{}'` de `text[]` y variables OUT en SQL
-> dinámico) y con pruebas de autorización con JWT reales en la pila local
-> (`backend/tests/test_supabase_local_authz.py`). La pila local usa Postgres 15 mientras Cloud usa 17:
-> el paso a 17 requiere recrear el volumen local (`supabase stop --no-backup`, destructivo y sólo local).
-> `supabase/config.toml`: `[auth] enable_signup=false` cierra el registro abierto y `[auth.email]
-> enable_signup=true` mantiene el inicio de sesión con contraseña (en el CLI esa clave activa el proveedor).
+> Las migraciones 10 a 13 se aplicaron en Supabase local (PostgreSQL 15). Los ensayos de RLS usan usuarios y JWT de esa pila. Consulte el plan de publicación en el [informe de entrega](../docs/entrega-2026-12-03.md).
 
 ## Orden de migraciones (`supabase/migrations/`)
 
@@ -21,6 +15,12 @@ Especificación: [`docs/datos/diccionario-datos.md`](../docs/datos/diccionario-d
 | 5 | `20261203000005_api_rpc.sql` | vistas y RPC de usuario en `api_schema` |
 | 6 | `20261203000006_puente_y_retencion.sql` | RPC `fn_puente_*` (service_role) y `fn_depurar_datos` |
 | 7 | `20261203000007_privilegios_y_realtime.sql` | revocación total + GRANT explícito, publicación Realtime |
+| 8 | `20261203000008_inventario.sql` | inventario y componentes del montaje |
+| 9 | `20261203000009_mantenimiento.sql` | bitácora de mantenimiento |
+| 10 | `20261203000010_adaptador_serial_usb.sql` | adaptador USB serial en el catálogo de transportes |
+| 11 | `20261203000011_mi_planta.sql` | catálogo botánico, perfil versionado y RPC de asignación |
+| 12 | `20261203000012_capacidades_serial_y_asignacion.sql` | capacidades USB con vigencia, protección SQL del control y concurrencia de asignaciones |
+| 13 | `20261203000013_salidas_reportadas.sql` | validación de estados reportados en histórico y estado actual del puente |
 
 Los catálogos viven en la migración 1 (no en `seed.sql`), por lo que existen tras `db reset` y `db push`.
 `seed.sql` no crea usuarios ni secretos (sólo un dispositivo simulado opcional con `app.seed_demo`).
@@ -28,8 +28,9 @@ Los catálogos viven en la migración 1 (no en `seed.sql`), por lo que existen t
 ## Cómo aplicarlas (lo hace la persona responsable del proyecto)
 
 ```bash
-supabase link --project-ref <ref>      # proyecto propio; no hay valores reales en el repositorio
-supabase db push                       # aplica las migraciones pendientes en orden
+supabase link --project-ref "$JARDIN_SUPABASE_REF"
+supabase db push --remote --dry-run    # muestra qué se aplicaría
+supabase db push --remote              # aplica las migraciones autorizadas
 ```
 
 Después: invitar usuarios desde el panel (el registro abierto está desactivado), promover al primer

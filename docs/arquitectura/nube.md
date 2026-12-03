@@ -1,11 +1,11 @@
 # Modo cloud: pasos externos (los realiza la persona responsable)
 
-Nada de esto se ejecutó desde este repositorio; no hay proyecto real asociado.
+Los procedimientos actualizados y el estado de validación local están en el [informe de entrega](../entrega-2026-12-03.md).
 
 ## Supabase
 1. Crear un proyecto (plan gratuito basta). Anotar `Project URL` y las claves (**publishable** y **secret**).
-2. Aplicar las migraciones: `supabase link --project-ref <ref>` y `supabase db push`
-   (ver [`supabase/README.md`](../../supabase/README.md)). **Probar antes en local** (`supabase start`, `supabase db reset`, `supabase db lint`).
+2. Aplicar las migraciones: `supabase link --project-ref <ref>` y `supabase db push --remote`
+   (ver [`supabase/README.md`](../../supabase/README.md)). **Probar antes en local** (`supabase start`, `supabase migration up`, `supabase db lint`).
 3. *Settings → API → Exposed schemas*: dejar **sólo `api_schema`**.
 4. *Authentication*: desactivar registro abierto; invitar usuarios; promover al primer admin y crear membresías.
 5. Confirmar que las tablas de `tbl_estado_actual`, `tbl_comando`, `tbl_alerta` están en la publicación Realtime.
