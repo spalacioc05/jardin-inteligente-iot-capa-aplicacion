@@ -23,12 +23,13 @@ export function HeatmapChart({ heat, unit, digits = 1, color, label, domain }: P
   return (
     <div data-testid="heatmap">
       <div className="overflow-x-auto scroll-thin">
-        <table className="w-full min-w-[40rem] border-separate border-spacing-[2px] text-[10px]" aria-label={label}>
+        <table className="w-full min-w-[40rem] table-fixed border-separate border-spacing-[2px] text-[10px]" aria-label={label}>
           <caption className="sr-only">{label}. Filas: día; columnas: hora local (Bogotá).</caption>
+          <colgroup><col style={{ width: "5rem" }} />{hours.map((h) => <col key={h} />)}</colgroup>
           <thead>
             <tr>
-              <th className="w-20" scope="col"><span className="sr-only">Día</span></th>
-              {hours.map((h) => <th key={h} scope="col" className="font-normal text-ink-2">{h % 3 === 0 ? h : <span className="sr-only">{h}</span>}</th>)}
+              <th scope="col"><span className="sr-only">Día</span></th>
+              {hours.map((h) => <th key={h} scope="col" className="font-normal text-ink-2">{h % 3 === 0 ? <span className="block overflow-visible whitespace-nowrap">{h}</span> : <span className="sr-only">{h}</span>}</th>)}
             </tr>
           </thead>
           <tbody>
