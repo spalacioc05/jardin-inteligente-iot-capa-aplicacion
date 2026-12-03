@@ -96,6 +96,10 @@ class DeviceManager:
             from app.infrastructure.adapters.rainmaker_adapter import RainMakerAdapter
 
             return RainMakerAdapter(device_id, s)
+        if kind is AdapterKind.SERIAL_USB:
+            from app.infrastructure.adapters.serial_usb_adapter import SerialUsbAdapter
+
+            return SerialUsbAdapter(device_id, s)
         raise AdapterError("ADAPTADOR_NO_SOPORTADO", f"Adaptador no soportado: {kind}")
 
     def available_real_adapters(self) -> dict[str, str | None]:
@@ -107,6 +111,7 @@ class DeviceManager:
             "rainmaker": None
             if (s.rainmaker_refresh_token.get_secret_value() and s.rainmaker_node_id)
             else "RAINMAKER_REFRESH_TOKEN / RAINMAKER_NODE_ID",
+            "serial_usb": None if s.serial_port.strip() else "SERIAL_PORT",
         }
 
     async def attach(self, info: DeviceInfo, adapter: DeviceAdapter | None) -> None:
@@ -139,6 +144,11 @@ class DeviceManager:
         )
         await self.attach(info, self.build_adapter(kind, info.id))
         return info
+
+    def is_read_only(self, device_id: str) -> bool:
+        """¿La fuente de este dispositivo sólo transmite (p. ej. USB serial con el firmware actual)?"""
+        a = self.adapters.get(device_id)
+        return bool(a and a.read_only)
 
     def scenario(self, device_id: str) -> str | None:
         a = self.adapters.get(device_id)

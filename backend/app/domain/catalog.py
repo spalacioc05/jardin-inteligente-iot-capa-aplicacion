@@ -136,6 +136,7 @@ CATALOG_IDS: dict[str, dict[str, int]] = {
         AdapterKind.MQTT: 3,
         AdapterKind.RAINMAKER: 4,
         AdapterKind.NONE: 5,
+        AdapterKind.SERIAL_USB: 6,
     },
     "tbl_estado_conexion": {Connection.ONLINE: 1, Connection.OFFLINE: 2, Connection.UNKNOWN: 3},
     "tbl_calidad_lectura": {Quality.OK: 1, Quality.INVALIDA: 2, Quality.SIN_DATO: 3},

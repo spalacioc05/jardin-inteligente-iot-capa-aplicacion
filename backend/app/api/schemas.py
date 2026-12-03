@@ -25,7 +25,7 @@ class DeviceSummary(DeviceInfo):
 
 class AdapterSwitch(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    kind: Literal["http", "mqtt", "rainmaker"]
+    kind: Literal["http", "mqtt", "rainmaker", "serial_usb"]
 
 
 class ScenarioRequest(BaseModel):

@@ -1,0 +1,62 @@
+# Captura REAL de /dev/cu.usbserial-0001 a 115200 baudios (ESP32_Jardin_Nodo1), 3 dic 2026.
+# Reconstruida desde el puente temporal; cada bloque es el texto exacto que emite el firmware (sin datos personales).
+
+========== JARDIN INTELIGENTE ==========
+[Tanque] 5.48 cm
+[Suelo] ADC=4095 | Media=4061.5 | 1.68 %
+[LDR] ADC=228 | Media=231.2 | 5.65 %
+[DHT11] 22 C | Humedad aire 72 %
+[Bomba] OFF | Bloqueo por tiempo: NO
+[Iluminacion] OFF
+[Indicadores] ROJO | Buzzer: ON | Emergencia: SI
+=======================================
+
+========== JARDIN INTELIGENTE ==========
+[Tanque] 5.48 cm
+[Suelo] ADC=4086 | Media=4052.6 | 2.12 %
+[LDR] ADC=211 | Media=216.8 | 5.29 %
+[DHT11] 22 C | Humedad aire 72 %
+[Bomba] OFF | Bloqueo por tiempo: NO
+[Iluminacion] OFF
+[Indicadores] ROJO | Buzzer: ON | Emergencia: SI
+=======================================
+
+========== JARDIN INTELIGENTE ==========
+[Tanque] 5.48 cm
+[Suelo] ADC=4095 | Media=4029.8 | 3.27 %
+[LDR] ADC=283 | Media=218.8 | 5.34 %
+[DHT11] 22 C | Humedad aire 72 %
+[Bomba] OFF | Bloqueo por tiempo: NO
+[Iluminacion] OFF
+[Indicadores] ROJO | Buzzer: ON | Emergencia: SI
+=======================================
+
+========== JARDIN INTELIGENTE ==========
+[Tanque] 5.47 cm
+[Suelo] ADC=4059 | Media=4057.4 | 1.89 %
+[LDR] ADC=206 | Media=236.9 | 5.78 %
+[DHT11] 22 C | Humedad aire 72 %
+[Bomba] OFF | Bloqueo por tiempo: NO
+[Iluminacion] OFF
+[Indicadores] ROJO | Buzzer: ON | Emergencia: SI
+=======================================
+
+========== JARDIN INTELIGENTE ==========
+[Tanque] 5.48 cm
+[Suelo] ADC=4095 | Media=4088.4 | 0.33 %
+[LDR] ADC=262 | Media=239.1 | 5.84 %
+[DHT11] 22 C | Humedad aire 72 %
+[Bomba] OFF | Bloqueo por tiempo: NO
+[Iluminacion] OFF
+[Indicadores] ROJO | Buzzer: ON | Emergencia: SI
+=======================================
+
+========== JARDIN INTELIGENTE ==========
+[Tanque] 5.48 cm
+[Suelo] ADC=4095 | Media=4095.0 | 0.00 %
+[LDR] ADC=219 | Media=244.6 | 5.97 %
+[DHT11] 22 C | Humedad aire 72 %
+[Bomba] OFF | Bloqueo por tiempo: NO
+[Iluminacion] OFF
+[Indicadores] ROJO | Buzzer: ON | Emergencia: SI
+=======================================

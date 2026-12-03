@@ -66,7 +66,7 @@ class Settings(BaseSettings):
     # --- dispositivo
     device_id: str = "ESP32_Jardin_Nodo1"
     device_name: str = "Jardín · Nodo 1 (ESP32)"
-    real_adapter: Literal["none", "http", "mqtt", "rainmaker"] = "none"
+    real_adapter: Literal["none", "http", "mqtt", "rainmaker", "serial_usb"] = "none"
     simulator_enabled: bool = True
     simulator_device_id: str = "SIM_Jardin_Nodo1"
     simulator_seed: int = 42
@@ -87,6 +87,23 @@ class Settings(BaseSettings):
     device_http_path_telemetry: str = "/api/telemetry"
     device_http_path_config: str = "/api/config"
     device_http_path_commands: str = "/api/commands"
+
+    # --- USB serial (sólo lectura: el firmware actual transmite pero no recibe órdenes)
+    serial_port: str = (
+        ""  # p. ej. /dev/cu.usbserial-0001 (macOS) · /dev/ttyUSB0 (Linux) · COM3 (Windows)
+    )
+    serial_baudrate: int = Field(default=115200, ge=1200, le=2_000_000)
+    serial_read_timeout_s: float = Field(default=1.0, gt=0, le=10)
+    serial_stall_timeout_s: float = Field(
+        default=10.0, ge=3, le=120
+    )  # sin bytes → reabrir el puerto
+    serial_max_line_bytes: int = Field(default=512, ge=64, le=4096)
+    serial_max_frame_lines: int = Field(default=24, ge=8, le=64)
+    serial_backoff_initial_s: float = Field(default=1.0, gt=0, le=30)
+    serial_backoff_max_s: float = Field(default=30.0, ge=1, le=300)
+    serial_exclusive: bool = (
+        True  # TIOCEXCL: ningún otro proceso puede abrir el puerto mientras esté en uso
+    )
 
     # --- MQTT (siempre TLS)
     mqtt_host: str = ""

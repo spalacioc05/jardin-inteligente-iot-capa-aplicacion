@@ -51,6 +51,7 @@ class AdapterKind(StrEnum):
     MQTT = "mqtt"
     RAINMAKER = "rainmaker"
     NONE = "none"
+    SERIAL_USB = "serial_usb"
 
 
 class Connection(StrEnum):
@@ -554,3 +555,7 @@ class AdapterHealth(BaseModel):
     duplicates: int = 0
     reconnects: int = 0
     note: str | None = None
+    # Dispositivo de sólo lectura: la fuente transmite pero NO admite órdenes ni configuración.
+    read_only: bool = False
+    # Diagnóstico específico del enlace (p. ej. puerto serial, velocidad, tramas descartadas).
+    details: dict[str, Any] | None = None

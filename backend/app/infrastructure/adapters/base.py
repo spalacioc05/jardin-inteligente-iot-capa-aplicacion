@@ -49,6 +49,8 @@ class AdapterSink(Protocol):
 class DeviceAdapter(ABC):
     kind: AdapterKind
     simulated: bool = False
+    #: ¿la fuente sólo transmite? Si es True no se aceptan órdenes ni configuración (ver `DeviceManager.is_read_only`).
+    read_only: bool = False
 
     def __init__(self, device_id: str) -> None:
         self.device_id = device_id
@@ -110,6 +112,7 @@ class DeviceAdapter(ABC):
             duplicates=self._counters["duplicates"],
             reconnects=self._counters["reconnects"],
             note=self.note,
+            read_only=self.read_only,
         )
 
     # -- utilidades para subclases

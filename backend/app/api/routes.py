@@ -59,6 +59,17 @@ def _device(c: Container, device_id: str) -> None:
         raise ApiError(404, "DEVICE_NOT_FOUND", f"Dispositivo '{device_id}' no encontrado.")
 
 
+def _writable(c: Container, device_id: str) -> None:
+    """Rechaza órdenes/configuración hacia una fuente de sólo lectura (USB serial con el firmware actual)."""
+    if c.manager.is_read_only(device_id):
+        raise ApiError(
+            409,
+            "DEVICE_READ_ONLY",
+            "Este dispositivo está conectado por USB serial en modo de sólo lectura: el firmware actual "
+            "transmite telemetría pero no recibe órdenes ni configuración.",
+        )
+
+
 def _range(start: datetime | None, end: datetime | None) -> None:
     if start and end and start > end:
         raise ApiError(422, "INVALID_RANGE", "'from' debe ser anterior a 'to'.")
@@ -206,6 +217,7 @@ async def put_configuration(
     """Actualiza la configuración *deseada*. Los límites críticos no son editables
     (`extra=forbid` rechaza cualquier campo que no sea configurable)."""
     _device(c, device_id)
+    _writable(c, device_id)
     c.config_limiter.check(f"cfg:{p.actor}")
     try:
         return await c.config.update(device_id, body, p)
@@ -222,6 +234,7 @@ async def restore_configuration(
     device_id: str, c: C, p: Annotated[Principal, Depends(CONTROL)]
 ) -> ConfigState:
     _device(c, device_id)
+    _writable(c, device_id)
     c.config_limiter.check(f"cfg:{p.actor}")
     return await c.config.restore_defaults(device_id, p)
 
@@ -246,6 +259,7 @@ async def create_command(
     CONFIRMADO sólo cuando el dispositivo lo confirma. Repetir el mismo `command_id`
     (o `Idempotency-Key`) devuelve la orden existente sin reenviarla."""
     _device(c, device_id)
+    _writable(c, device_id)
     if idempotency_key and not body.command_id:
         body = body.model_copy(update={"command_id": idempotency_key})
     c.command_limiter.check(f"cmd:{p.actor}")
@@ -405,6 +419,17 @@ async def export_csv(
 
 
 # ---------------------------------------------------------------------- administración
+@router.get("/adapters/serial/ports", tags=["administración"])
+async def serial_ports(_: Annotated[Principal, Depends(ADMIN)]) -> dict[str, Any]:
+    """Puertos seriales del equipo (sólo metadatos; no abre ninguno). Útil para fijar SERIAL_PORT."""
+    try:
+        from app.infrastructure.adapters.serial_usb_adapter import list_serial_ports
+
+        return {"ports": list_serial_ports()}
+    except ImportError as exc:  # pragma: no cover — pyserial es dependencia del backend
+        raise ApiError(501, "SERIAL_NO_DISPONIBLE", "pyserial no está instalado.") from exc
+
+
 @router.get("/adapters", tags=["administración"])
 async def adapters(c: C, _: Annotated[Principal, Depends(ANY)]) -> dict[str, Any]:
     return {
