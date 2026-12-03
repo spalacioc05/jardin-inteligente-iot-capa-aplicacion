@@ -37,7 +37,8 @@ export interface GardenService {
   listDevices(): Promise<DeviceSummary[]>
   getStatus(deviceId: string): Promise<DeviceStatus>
   getTelemetryPage(deviceId: string, q: Range & { page: number; pageSize: number }): Promise<Page<Telemetry>>
-  getSeries(deviceId: string, variable: VariableKey, q: Range & { maxPoints?: number }): Promise<Series>
+  /** `bucketS` fija el intervalo de agregación (≥ 10 s y ≤ 5000 puntos, igual en local y en Supabase); si falta se deriva de `maxPoints`. */
+  getSeries(deviceId: string, variable: VariableKey, q: Range & { maxPoints?: number; bucketS?: number }): Promise<Series>
   getSummary(deviceId: string, q: Range): Promise<Summary>
   exportCsv(deviceId: string, q: Range & { resolutionS?: number }): Promise<{ blob: Blob; filename: string }>
 

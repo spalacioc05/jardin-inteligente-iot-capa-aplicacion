@@ -21,6 +21,18 @@ UNITS = {
 }
 BUCKETS_S = [10, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 14400, 21600, 43200, 86400]
 MAX_EXPORT_ROWS = 200_000
+MAX_SERIES_POINTS = 5000  # mismo tope que fn_agregar_telemetria en Supabase
+
+
+class TooManyBuckets(ValueError):
+    """El intervalo pedido produciría más puntos que el máximo permitido."""
+
+    def __init__(self, n: int, min_bucket_s: int) -> None:
+        super().__init__(
+            f"El intervalo pedido produciría {n} puntos (máximo {MAX_SERIES_POINTS}): "
+            f"use un intervalo de al menos {min_bucket_s} s."
+        )
+        self.min_bucket_s = min_bucket_s
 
 
 def pick_bucket(start: datetime, end: datetime, max_points: int) -> int:
@@ -85,11 +97,19 @@ class AnalyticsService:
         start: datetime | None,
         end: datetime | None,
         max_points: int = 300,
+        bucket_s: int | None = None,
     ) -> dict[str, Any]:
         if variable not in TELEMETRY_VARIABLES:
             raise ValueError(f"variable desconocida: {variable}")
         start, end = self.resolve_range(start, end)
-        bucket = pick_bucket(start, end, max_points)
+        if bucket_s is None:
+            bucket = pick_bucket(start, end, max_points)
+        else:
+            bucket = max(10, bucket_s)
+            span = max(1.0, (end - start).total_seconds())
+            n = int(span // bucket) + 1
+            if n > MAX_SERIES_POINTS:
+                raise TooManyBuckets(n, int(-(-span // (MAX_SERIES_POINTS - 1))))
         points = await self.repo.telemetry_series(device_id, variable, start, end, bucket)
         return {
             "device_id": device_id,

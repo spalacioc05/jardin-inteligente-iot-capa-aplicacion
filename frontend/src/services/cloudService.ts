@@ -143,9 +143,13 @@ export const cloudService: GardenService = {
     return { items, total: count ?? 0, page: q.page, page_size: q.pageSize }
   },
 
-  async getSeries(key, variable: VariableKey, q: Range & { maxPoints?: number }): Promise<Series> {
+  async getSeries(key, variable: VariableKey, q: Range & { maxPoints?: number; bucketS?: number }): Promise<Series> {
     const { from, to } = range24(q)
-    const bucket = pickBucket(new Date(from).getTime(), new Date(to).getTime(), q.maxPoints ?? 300)
+    const span = new Date(to).getTime() - new Date(from).getTime()
+    if (q.bucketS !== undefined && (q.bucketS < 10 || Math.floor(span / 1000 / q.bucketS) + 1 > 5000)) {
+      throw new ApiError(422, 'TOO_MANY_POINTS', 'El intervalo debe ser de al menos 10 s y producir como máximo 5000 puntos.')
+    }
+    const bucket = q.bucketS ?? pickBucket(new Date(from).getTime(), new Date(to).getTime(), q.maxPoints ?? 300)
     const rows = await must<Row[]>(
       getClient().rpc('fn_agregar_telemetria', { p_cod_dispositivo: key, p_variable: variable, p_desde: from, p_hasta: to, p_segundos_intervalo: bucket }),
     )

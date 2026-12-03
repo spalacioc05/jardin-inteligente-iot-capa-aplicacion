@@ -23,6 +23,7 @@ from app.api.schemas import (
     SeriesResponse,
     SystemResponse,
 )
+from app.application.analytics import MAX_SERIES_POINTS, TooManyBuckets
 from app.application.command_service import CommandBlocked, DeviceNotAvailable
 from app.application.config_service import VersionConflict
 from app.application.maintenance_service import MaintenanceError
@@ -132,7 +133,7 @@ async def device_telemetry(
     start: Annotated[datetime | None, Query(alias="from")] = None,
     end: Annotated[datetime | None, Query(alias="to")] = None,
     page: Annotated[int, Query(ge=1)] = 1,
-    page_size: Annotated[int, Query(ge=1, le=500)] = 50,
+    page_size: Annotated[int, Query(ge=1, le=1000)] = 50,
     order: Annotated[str, Query(pattern="^(asc|desc)$")] = "desc",
 ) -> Page[Telemetry]:
     """Telemetría paginada (filas consolidadas). Para gráficas use `/telemetry/series`."""
@@ -158,15 +159,28 @@ async def device_series(
     start: Annotated[datetime | None, Query(alias="from")] = None,
     end: Annotated[datetime | None, Query(alias="to")] = None,
     max_points: Annotated[int, Query(ge=10, le=1000)] = 300,
+    bucket_s: Annotated[int | None, Query(ge=10, le=86_400)] = None,
 ):
-    """Serie agregada (promedio/mín/máx por intervalo): nunca devuelve todos los registros."""
+    """Serie agregada (promedio/mín/máx por intervalo): nunca devuelve todos los registros.
+
+    `bucket_s` fija el intervalo (≥ 10 s, mismo contrato que `fn_agregar_telemetria` en Supabase); si se
+    omite se elige uno a partir de `max_points`. Una consulta que produciría más de 5000 puntos se rechaza.
+    """
     _device(c, device_id)
     _range(start, end)
     if variable not in TELEMETRY_VARIABLES:
         raise ApiError(
             422, "INVALID_VARIABLE", "Variable desconocida.", {"validas": list(TELEMETRY_VARIABLES)}
         )
-    return await c.analytics.series(device_id, variable, start, end, max_points)
+    try:
+        return await c.analytics.series(device_id, variable, start, end, max_points, bucket_s)
+    except TooManyBuckets as e:
+        raise ApiError(
+            422,
+            "TOO_MANY_POINTS",
+            str(e),
+            {"max_points": MAX_SERIES_POINTS, "min_bucket_s": e.min_bucket_s},
+        ) from e
 
 
 # ---------------------------------------------------------------------- configuración

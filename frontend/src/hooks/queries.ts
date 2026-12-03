@@ -31,10 +31,10 @@ export const useEvents = (f: EventFilters, enabled = true) =>
     staleTime: 10_000,
   })
 
-export const useSeries = (id: string | undefined, variable: VariableKey, range: Range, maxPoints = 300) =>
+export const useSeries = (id: string | undefined, variable: VariableKey, range: Range, maxPoints = 300, bucketS?: number) =>
   useQuery({
-    queryKey: ['series', id, variable, range.from, range.to, maxPoints],
-    queryFn: () => service.getSeries(id!, variable, { ...range, maxPoints }),
+    queryKey: ['series', id, variable, range.from, range.to, maxPoints, bucketS ?? null],
+    queryFn: () => service.getSeries(id!, variable, { ...range, maxPoints, bucketS }),
     enabled: !!id,
     placeholderData: keepPreviousData,
     staleTime: 30_000,

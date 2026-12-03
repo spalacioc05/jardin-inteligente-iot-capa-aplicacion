@@ -87,7 +87,7 @@ export const localService: GardenService = {
   getTelemetryPage: (id, q: Range & { page: number; pageSize: number }) =>
     request<Page<Telemetry>>(`/devices/${d(id)}/telemetry${qs({ from: q.from, to: q.to, page: q.page, page_size: q.pageSize })}`),
   getSeries: (id, variable: VariableKey, q) =>
-    request<Series>(`/devices/${d(id)}/telemetry/series${qs({ variable, from: q.from, to: q.to, max_points: q.maxPoints })}`),
+    request<Series>(`/devices/${d(id)}/telemetry/series${qs({ variable, from: q.from, to: q.to, max_points: q.maxPoints, bucket_s: q.bucketS })}`),
   getSummary: (id, q) => request<Summary>(`/analytics/summary${qs({ device_id: id, from: q.from, to: q.to })}`),
   async exportCsv(id, q) {
     const token = getToken()

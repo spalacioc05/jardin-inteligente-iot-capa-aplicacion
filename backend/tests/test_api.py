@@ -139,7 +139,7 @@ async def test_history_pagination_series_summary_and_csv(h):
     k = lambda r: (r["sesion_arranque"], r["secuencia"])  # noqa: E731
     assert k(page2["items"][0]) != k(page["items"][0])
     assert {"recorded_at", "received_at", "processed_at"} <= set(page["items"][0])
-    assert (await h.get(f"/devices/{h.device_id}/telemetry?page_size=501")).status_code == 422
+    assert (await h.get(f"/devices/{h.device_id}/telemetry?page_size=1001")).status_code == 422
 
     s = (
         await h.get(
@@ -148,6 +148,16 @@ async def test_history_pagination_series_summary_and_csv(h):
     ).json()
     assert s["unit"] == "%" and 0 < len(s["points"]) <= 400 and s["bucket_s"] >= 10
     assert all(p["min"] <= p["avg"] <= p["max"] for p in s["points"])
+    # intervalo explícito (histórico largo): se respeta y se valida igual que en Supabase
+    rng = "from=2000-01-01T00:00:00Z&to=2000-01-03T00:00:00Z"
+    base = f"/devices/{h.device_id}/telemetry/series?variable=humedad_suelo&{rng}"
+    ok = await h.get(f"{base}&bucket_s=600")
+    assert ok.status_code == 200 and ok.json()["bucket_s"] == 600
+    assert (await h.get(f"{base}&bucket_s=5")).status_code == 422  # < 10 s
+    wide = f"/devices/{h.device_id}/telemetry/series?variable=humedad_suelo&from=2000-01-01T00:00:00Z&to=2100-01-01T00:00:00Z"
+    too_many = await h.get(f"{wide}&bucket_s=60")
+    assert too_many.status_code == 422 and too_many.json()["error"]["code"] == "TOO_MANY_POINTS"
+    assert too_many.json()["error"]["details"]["max_points"] == 5000
     empty = (
         await h.get(
             f"/devices/{h.device_id}/telemetry/series?variable=humedad_suelo&from=2001-01-01T00:00:00Z&to=2001-01-02T00:00:00Z"
