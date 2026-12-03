@@ -6,7 +6,9 @@ import type { Range } from '@/types/service'
 
 /** El estado en tiempo real llega por WebSocket; el sondeo es sólo una red de seguridad lenta. */
 export const useStatus = (id: string | undefined) =>
-  useQuery({ queryKey: ['status', id], queryFn: () => service.getStatus(id!), enabled: !!id, refetchInterval: 20_000 })
+  useQuery({ queryKey: ['status', id], queryFn: () => service.getStatus(id!), enabled: !!id, refetchInterval: 20_000,
+    // varios componentes (Resumen, gemelo, inteligencia…) leen esta misma entrada: montar otro no vuelve a consultar mientras el tiempo real la mantiene al día
+    staleTime: 5_000 })
 
 export const useConfig = (id: string | undefined) =>
   useQuery({ queryKey: ['config', id], queryFn: () => service.getConfig(id!), enabled: !!id, staleTime: 15_000 })

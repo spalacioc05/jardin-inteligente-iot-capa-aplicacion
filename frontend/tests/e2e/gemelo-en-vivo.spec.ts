@@ -37,17 +37,17 @@ test('la luz se enciende y se apaga en el gemelo cuando el dispositivo la encien
   await expect(page.getByTestId('twin-info')).toContainText('Apagada (reportada)')
 })
 
-test('el riego automático anima el flujo de la manguera y lo detiene al parar la bomba', async ({ page, request }) => {
+test('el riego automático resalta el trayecto de la manguera (sin inventar flujo) y lo quita al parar la bomba', async ({ page, request }) => {
   await request.post(`${API}/devices/${SIM}/simulator/scenario`, { data: { scenario: 'suelo_seco' } })
   await page.goto('/gemelo')
   // el centro del recuadro de una manguera curva no cae sobre el trazo: se activa el propio grupo
   await page.getByTestId('twin-manguera').dispatchEvent('click')
-  await expect(page.getByTestId('twin-info')).toContainText('Flujo representado', { timeout: 25_000 })
-  await expect(page.getByTestId('twin-manguera').locator('.twin-flow')).toHaveCount(1)
+  await expect(page.getByTestId('twin-info')).toContainText('Trayecto resaltado', { timeout: 25_000 })
+  await expect(page.getByTestId('twin-manguera').getByTestId('twin-hose-active')).toHaveCount(1)
   // al volver a un suelo húmedo la bomba reporta apagado y el flujo desaparece
   await request.post(`${API}/devices/${SIM}/simulator/scenario`, { data: { scenario: 'normal' } })
-  await expect(page.getByTestId('twin-info')).toContainText('Sin flujo representado', { timeout: 25_000 })
-  await expect(page.getByTestId('twin-manguera').locator('.twin-flow')).toHaveCount(0)
+  await expect(page.getByTestId('twin-info')).toContainText('Sin resaltar', { timeout: 25_000 })
+  await expect(page.getByTestId('twin-manguera').getByTestId('twin-hose-active')).toHaveCount(0)
 })
 
 test('los LED siguen la distancia del tanque: verde → rojo → verde, y al perder la conexión pasan a «desconocido»', async ({ page, request }) => {

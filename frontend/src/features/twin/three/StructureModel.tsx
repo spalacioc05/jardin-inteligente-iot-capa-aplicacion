@@ -55,6 +55,14 @@ export function ColumnModel() {
       <mesh geometry={profile} material={mats.structure} position={[x0, 0, COLUMN.z]} {...SHADOW} />
       {/* brazo superior: placa plana con una ranura longitudinal */}
       <mesh geometry={plate} material={mats.structure} position={[(ARM.x0 + ARM.x1) / 2, ARM_BOTTOM + ARM.t / 2, ARM.z]} {...SHADOW} />
+      {/* orificio redondo (entrada de cables) en la parte alta de la columna, como en la fotografía */}
+      <mesh position={[COLUMN.x, 6.5, COLUMN.z + COLUMN.depth / 2 + 0.005]} rotation={[Math.PI / 2, 0, 0]} material={mats.black}><cylinderGeometry args={[0.24, 0.24, 0.03, 24]} /></mesh>
+      {/* guías (rieles) sobre la placa superior y listón/tornillo metálico que sale hacia la izquierda */}
+      {[-0.7, 0.7].map((dz) => (
+        <mesh key={dz} position={[(ARM.x0 + ARM.x1) / 2 + 0.2, ARM.top + 0.05, ARM.z + dz]} material={mats.structureDark} castShadow><boxGeometry args={[armLen - 1.2, 0.1, 0.14]} /></mesh>
+      ))}
+      <mesh position={[COLUMN.x - COLUMN.w / 2 - 0.55, ARM.top - 0.3, ARM.z + 0.5]} rotation={[0, 0, Math.PI / 2]} material={mats.metal} castShadow><cylinderGeometry args={[0.08, 0.08, 1.1, 12]} /></mesh>
+      <mesh position={[COLUMN.x - COLUMN.w / 2 - 1.12, ARM.top - 0.3, ARM.z + 0.5]} rotation={[0, 0, Math.PI / 2]} material={mats.metalDark}><cylinderGeometry args={[0.17, 0.17, 0.1, 6]} /></mesh>
       {/* base de la columna: pequeño pie redondeado */}
       <RoundedBox args={[COLUMN.w + 0.5, 0.35, COLUMN.depth + 0.4]} radius={0.1} smoothness={3} position={[COLUMN.x, 0.175, COLUMN.z]} material={mats.structureDark} {...SHADOW} />
     </group>

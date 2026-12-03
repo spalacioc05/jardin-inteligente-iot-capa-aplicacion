@@ -2,7 +2,7 @@
  *  Aislado del cliente Supabase para poder probarlo sin red. */
 import type {
   AdapterKind, Command, ConfigState, ConfigValues, Connection, DeviceStatus, DeviceSummary, EventCategory,
-  EventType, GardenEvent, InventoryItem, MaintenanceEntry, QualityError, QualityErrorType, Quality, SensorKey, Severity, Telemetry,
+  DevicePlant, EventType, GardenEvent, IdentificationState, InventoryItem, MaintenanceEntry, QualityError, QualityErrorType, Quality, SensorKey, Severity, Telemetry,
 } from '@/types/api'
 import { reasonLabel } from '@/lib/format'
 
@@ -137,6 +137,18 @@ export function toMaintenance(r: Row): MaintenanceEntry {
     voided: r.es_anulado === true, voided_at: str(r.fecha_anulacion),
     voided_by: null, // la vista de la nube no expone quién anuló; sí queda en la auditoría
     void_reason: str(r.desc_motivo_anulacion),
+  }
+}
+
+/** Fila de `view_api_planta_dispositivo` (o del jsonb que devuelve `fn_asignar_planta`). */
+export function toDevicePlant(r: Row): DevicePlant {
+  return {
+    id: Number(r.id_planta_dispositivo), device_id: String(r.cod_dispositivo), simulated: r.es_simulado === true,
+    version: Number(r.num_version), species_id: str(r.cod_especie_planta), species_name: str(r.desc_nombre_cientifico),
+    group: str(r.cod_grupo_planta), identification_state: String(r.cod_estado_identificacion) as IdentificationState,
+    source: String(r.cod_fuente_datos_botanicos ?? ''), custom_name: str(r.desc_nombre_personalizado), notes: str(r.desc_notas),
+    catalog_version: str(r.desc_version_catalogo), valid_from: String(r.fecha_vigencia_desde), valid_to: str(r.fecha_vigencia_hasta),
+    current: r.es_vigente === true, assigned_by: String(r.desc_asignador ?? ''),
   }
 }
 

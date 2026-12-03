@@ -1,5 +1,6 @@
 import { AlertOctagon, ArrowRight, Bell, Cloud, CloudOff, Droplets, Lightbulb, ShieldAlert, ShieldCheck, Siren, Sprout, TriangleAlert, WifiOff, Zap } from 'lucide-react'
-import { useMemo } from 'react'
+import { Boxes } from 'lucide-react'
+import { useEffect, useMemo, useRef } from 'react'
 import { ActuatorCard } from '@/components/ActuatorCard'
 import { TankGauge } from '@/components/charts/TankGauge'
 import { TimeSeriesChart } from '@/components/charts/TimeSeriesChart'
@@ -23,6 +24,10 @@ import { service } from '@/services'
 import { useToast } from '@/hooks/useToast'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { OperationsPanel } from './OperationsPanel'
+import { TwinWorkspace } from '@/features/twin/TwinWorkspace'
+import { useTwinPlantFamily } from '@/features/twin/plantFamily'
+import { ACTUATOR_COMPONENT, isCardCurrent, VARIABLE_COMPONENT } from '@/features/twin/twinLinks'
+import { useTwinSelection } from '@/features/twin/twinSelection'
 import { errorMessage } from '@/services/http'
 import { TIMESTAMP_SOURCE_LABEL } from '@/types/api'
 
@@ -48,6 +53,16 @@ export function DashboardPage() {
   const runner = useCommandRunner(id)
   const { toast } = useToast()
   const qc = useQueryClient()
+  const { selected: twinSel, nonce: twinNonce, source: twinSource, select: selectTwin } = useTwinSelection()
+  const plantFamily = useTwinPlantFamily()
+  const twinRef = useRef<HTMLElement>(null)
+  // al elegir una tarjeta, el gemelo (más arriba) se acerca a la vista sólo si no se está viendo
+  useEffect(() => {
+    const el = twinRef.current
+    if (twinSource !== 'tarjeta' || !el) return
+    const r = el.getBoundingClientRect()
+    if (r.top < 0 || r.top > window.innerHeight * 0.5) el.scrollIntoView({ block: 'start', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  }, [twinNonce, twinSource])
 
   const s = status.data
   const t = s?.telemetry ?? null
@@ -124,24 +139,33 @@ export function DashboardPage() {
         </Card>
       </section>
 
-      <OperationsPanel />
+      {/* Gemelo digital: representación principal (3D interactivo; SVG sólo como alternativa automática) */}
+      <section ref={twinRef} aria-label="Gemelo digital" className="scroll-mt-20 space-y-3" data-testid="dashboard-twin">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-base font-semibold text-ink"><Boxes className="size-4 text-brand" aria-hidden />Gemelo digital</h2>
+          <p className="text-xs text-ink-2">Toque una tarjeta o una pieza: se enfoca en el modelo y abre su ficha. Muestra únicamente lo reportado por el dispositivo.</p>
+        </div>
+        {id ? <TwinWorkspace deviceId={id} variant="dashboard" plantFamily={plantFamily} /> : <Skeleton className="h-[28rem] w-full" />}
+      </section>
 
       {/* Cinco variables medidas */}
       <section aria-label="Variables medidas" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         {VARIABLE_KEYS.map((k) => (
-          <MetricCard key={k} variable={k} value={t?.[k]} quality={t ? sensor(k) : undefined} at={t?.reference_at} atSource={t?.timestamp_source} history={series[k]} loading={loading} />
+          <MetricCard key={k} variable={k} value={t?.[k]} quality={t ? sensor(k) : undefined} at={t?.reference_at} atSource={t?.timestamp_source} history={series[k]} loading={loading}
+            onSelect={() => selectTwin(VARIABLE_COMPONENT[k], 'tarjeta')} current={isCardCurrent(twinSel, k)} />
         ))}
       </section>
 
       {/* Actuadores */}
       <section aria-label="Actuadores" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <ActuatorCard testId="card-pump" icon={<Droplets className="size-[18px]" />} title="Bomba de riego" tone="water" on={t ? t.bomba : null} onLabel="Regando" offLabel="Apagada" mode={t?.modo_bomba} loading={loading}
+        <ActuatorCard testId="card-pump" onSelect={() => selectTwin(ACTUATOR_COMPONENT.bomba, 'tarjeta')} current={isCardCurrent(twinSel, 'bomba')} icon={<Droplets className="size-[18px]" />} title="Bomba de riego" tone="water" on={t ? t.bomba : null} onLabel="Regando" offLabel="Apagada" mode={t?.modo_bomba} loading={loading}
           detail={t?.bomba ? 'Bomba sumergible de 12 V en marcha.' : t?.bloqueo_tiempo ? 'Reposo obligatorio tras la última parada.' : lockouts.length ? <span>Bloqueada: {lockouts.map(reasonLabel).join(' · ')}</span> : 'Lista: se activa si el suelo está seco.'} />
-        <ActuatorCard testId="card-light" icon={<Lightbulb className="size-[18px]" />} title="Iluminación" tone="light" on={t ? t.iluminacion : null} onLabel="Encendida" offLabel="Apagada" mode={t?.modo_iluminacion} loading={loading}
+        <ActuatorCard testId="card-light" onSelect={() => selectTwin(ACTUATOR_COMPONENT.iluminacion, 'tarjeta')} current={isCardCurrent(twinSel, 'iluminacion')} icon={<Lightbulb className="size-[18px]" />} title="Iluminación" tone="light" on={t ? t.iluminacion : null} onLabel="Encendida" offLabel="Apagada" mode={t?.modo_iluminacion} loading={loading}
           detail="Independiente del indicador del tanque." />
-        <ActuatorCard testId="card-alarm" icon={<Siren className="size-[18px]" />} title="Alarma sonora" tone="danger" on={t ? t.buzzer : null} onLabel="Sonando" offLabel="Silenciada" loading={loading} pulse
+        <ActuatorCard testId="card-alarm" onSelect={() => selectTwin(ACTUATOR_COMPONENT.alarma, 'tarjeta')} current={isCardCurrent(twinSel, 'alarma')} icon={<Siren className="size-[18px]" />} title="Alarma sonora" tone="danger" on={t ? t.buzzer : null} onLabel="Sonando" offLabel="Silenciada" loading={loading} pulse
           detail={t ? `Indicador del tanque: ${t.indicador ?? 'N/D'}` : undefined} />
-        <Card className="jd-enter p-4" data-testid="card-led">
+        <Card className="jd-enter jd-lift twin-card p-4" data-testid="card-led" aria-current={isCardCurrent(twinSel, 'led') ? 'true' : undefined}>
+          <button type="button" className="twin-card-hit" data-testid="card-led-select" aria-label="Ver el indicador del tanque (LED) en el gemelo 3D" onClick={() => selectTwin(ACTUATOR_COMPONENT.led, 'tarjeta')} />
           <p className="text-sm font-medium text-ink-2">Indicador del tanque (LED)</p>
           {loading ? <Skeleton className="mt-4 h-8 w-32" /> : (
             <div className="mt-3 flex items-center gap-3" role="img" aria-label={`LED ${t?.indicador ?? 'sin dato'}`}>
@@ -154,6 +178,8 @@ export function DashboardPage() {
           )}
         </Card>
       </section>
+
+      <OperationsPanel />
 
       {/* Gráfica + tanque */}
       <section className="grid gap-4 lg:grid-cols-[1.7fr_1fr]">
@@ -203,8 +229,8 @@ export function DashboardPage() {
             <CardHeader icon={<Zap className="size-4" />} title="Acciones rápidas" />
             <CardBody className="flex flex-col gap-2">
               <LinkButton variant="soft" to="/control"><Droplets className="size-4" />Ir al control manual</LinkButton>
-              <Button variant="secondary" disabled={!canControl || !online || !t?.bomba} loading={runner.sending}
-                title={!canControl ? 'Su rol no permite controlar actuadores' : undefined}
+              <Button variant="secondary" disabled={!canControl || !online || !t?.bomba || s?.adapter === 'serial_usb'} loading={runner.sending}
+                title={s?.adapter === 'serial_usb' ? 'Fuente USB serial de sólo lectura: el firmware no recibe órdenes' : !canControl ? 'Su rol no permite controlar actuadores' : undefined}
                 onClick={() => runner.run({ comando: 'RIEGO_MANUAL', estado: 'OFF' })}>Detener bomba</Button>
               {service.capabilities.simulatorControls && s?.simulated && (
                 <Button variant="ghost" onClick={() => scenarios.mutate()} loading={scenarios.isPending} disabled={!canControl}>Restablecer escenario normal</Button>

@@ -1,38 +1,23 @@
-import { Boxes, FlaskConical, Sparkles, Stethoscope } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { FlaskConical, Sparkles, Stethoscope } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { LinkButton } from '@/components/ui/button'
 import { Card, CardBody, CardHeader } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useInventory } from '@/hooks/queries'
 import { fmtDateTime, fmtDuration, fmtNumber } from '@/lib/format'
-import { DigitalTwin } from '@/features/twin/DigitalTwin'
-import { buildTwinModel } from '@/features/twin/twinModel'
 import { useIntelligence } from '@/features/intelligence/useIntelligence'
 
 const SEV = { critical: { tone: 'danger', label: 'Crítica' }, warning: { tone: 'warn', label: 'Advertencia' }, info: { tone: 'neutral', label: 'Información' } } as const
 
-/** Bloque del centro de operaciones: gemelo compacto + lo más relevante del análisis determinista. */
+/** Bloque del centro de operaciones: lo más relevante del análisis determinista (el gemelo vive en su propia sección del Resumen). */
 export function OperationsPanel() {
-  const navigate = useNavigate()
-  const { selected, status, tel, analysis } = useIntelligence()
-  const inventory = useInventory(selected?.id)
-  const model = buildTwinModel(status.data, inventory.data)
+  const { tel, analysis } = useIntelligence()
 
   const when = (c: { startMs: number | null; endMs: number | null }) => c.startMs ?? c.endMs ?? 0
   const last = analysis?.cycles.filter((c) => c.status !== 'activo').sort((a, b) => when(b) - when(a))[0]
   const topRecs = analysis?.recs.slice(0, 3) ?? []
 
   return (
-    <section aria-label="Centro de operaciones" className="grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]" data-testid="operations-panel">
-      <Card>
-        <CardHeader icon={<Boxes className="size-4" />} title="Gemelo digital" subtitle="Estado reportado por el dispositivo; seleccione una pieza para abrir su ficha."
-          action={<LinkButton variant="ghost" size="sm" to="/gemelo">Abrir</LinkButton>} />
-        <CardBody>
-          {status.data ? <DigitalTwin model={model} selected={null} onSelect={() => navigate('/gemelo')} /> : <Skeleton className="h-56 w-full" />}
-        </CardBody>
-      </Card>
-
+    <section aria-label="Centro de operaciones" data-testid="operations-panel">
       <Card data-testid="ops-intelligence">
         <CardHeader icon={<Sparkles className="size-4" />} title="Inteligencia en vivo" subtitle="Reglas deterministas sobre las últimas 2 h; no es IA externa."
           action={<LinkButton variant="ghost" size="sm" to="/inteligencia">Detalle</LinkButton>} />

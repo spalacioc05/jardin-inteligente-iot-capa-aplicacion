@@ -3,14 +3,14 @@
  *  Únicamente `api_schema` está expuesto por PostgREST; los esquemas internos nunca se consultan desde el navegador. */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type {
-  CommandRequest, EventFilters, GardenEvent, InventoryItem, MaintenanceEntry, MaintenanceInput, MaintenanceType, Page, Principal, QualitySummary, Role, Series, SeriesPoint, Summary,
+  CommandRequest, DevicePlant, EventFilters, GardenEvent, InventoryItem, MaintenanceEntry, MaintenanceInput, MaintenanceType, Page, PlantAssignInput, Principal, QualitySummary, Role, Series, SeriesPoint, Summary,
   SystemInfo, VariableKey, QualityErrorType,
 } from '@/types/api'
 import type { AuthPort, GardenService, Range } from '@/types/service'
 import { env } from '@/lib/env'
 import { VARIABLE_KEYS } from '@/lib/format'
 import { ApiError } from './http'
-import { toCommand, toConfig, toDevice, toEvent, toInventoryItem, toMaintenance, toQualityError, toStatus, toTelemetry, type Row } from './cloudMappers'
+import { toCommand, toConfig, toDevice, toDevicePlant, toEvent, toInventoryItem, toMaintenance, toQualityError, toStatus, toTelemetry, type Row } from './cloudMappers'
 
 const BUCKETS = [10, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 14400, 21600, 43200, 86400]
 export function pickBucket(fromMs: number, toMs: number, maxPoints: number): number {
@@ -60,6 +60,19 @@ async function maintenanceMissing<T>(run: () => Promise<T>): Promise<T> {
     const m = e instanceof ApiError ? e.message : ''
     if (/PGRST20[25]|42P01|42883|does not exist|schema cache|Could not find/i.test(m)) {
       throw new ApiError(501, 'NOT_DEPLOYED', 'La bitácora de mantenimiento aún no está desplegada en Supabase (falta aplicar la migración 9).')
+    }
+    throw e
+  }
+}
+
+/** «Mi planta» vive en la migración 11: si aún no está aplicada en Supabase, el error debe decirlo con claridad. */
+async function plantsMissing<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run()
+  } catch (e) {
+    const m = e instanceof ApiError ? e.message : ''
+    if (/PGRST20[25]|42P01|42883|does not exist|schema cache|Could not find/i.test(m)) {
+      throw new ApiError(501, 'NOT_DEPLOYED', '«Mi planta» aún no está desplegada en Supabase (falta aplicar la migración 11).')
     }
     throw e
   }
@@ -357,6 +370,30 @@ export const cloudService: GardenService = {
       if (e instanceof ApiError && e.code === 'DEVICE_NOT_FOUND') throw new ApiError(404, 'NOT_FOUND', 'Registro de mantenimiento no encontrado.')
       throw e
     }
+  },
+
+  async getDevicePlant(key): Promise<DevicePlant | null> {
+    const rows = await plantsMissing(() =>
+      must<Row[]>(getClient().from('view_api_planta_dispositivo').select('*').eq('cod_dispositivo', key).eq('es_vigente', true).limit(1)),
+    )
+    return rows[0] ? toDevicePlant(rows[0]) : null
+  },
+  async listDevicePlants(key): Promise<DevicePlant[]> {
+    const rows = await plantsMissing(() =>
+      must<Row[]>(getClient().from('view_api_planta_dispositivo').select('*').eq('cod_dispositivo', key)
+        .order('num_version', { ascending: false }).limit(200)),
+    )
+    return rows.map(toDevicePlant)
+  },
+  async assignDevicePlant(key, input: PlantAssignInput): Promise<DevicePlant> {
+    const row = await plantsMissing(() =>
+      must<Row>(getClient().rpc('fn_asignar_planta', {
+        p_cod_dispositivo: key, p_cod_estado_identificacion: input.identification_state,
+        p_cod_especie_planta: input.species_id, p_desc_nombre_personalizado: input.custom_name || null,
+        p_desc_notas: input.notes || null, p_desc_version_catalogo: input.catalog_version ?? null,
+      })),
+    )
+    return toDevicePlant(row)
   },
 
   listScenarios: async () => [],

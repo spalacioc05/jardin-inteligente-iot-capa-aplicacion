@@ -375,6 +375,41 @@ export interface MaintenanceInput {
   performed_at?: string | null
 }
 
+/** Certeza de la identificación de la planta física. */
+export type IdentificationState = 'CONFIRMADA' | 'TENTATIVA' | 'NO_CONFIRMADA'
+
+/** Planta asociada a un dispositivo (una fila del historial de sólo inserción; `current` = vigente). */
+export interface DevicePlant {
+  id: number
+  device_id: string
+  simulated: boolean
+  /** Versión por dispositivo: 1, 2, 3… sin huecos. */
+  version: number
+  /** Id estable de la especie en el catálogo curado; `null` en un perfil manual. */
+  species_id: string | null
+  species_name: string | null
+  group: string | null
+  identification_state: IdentificationState
+  /** `curado_proyecto` (especie del catálogo) o `manual_usuario` (perfil manual). */
+  source: string
+  custom_name: string | null
+  notes: string | null
+  catalog_version: string | null
+  valid_from: string
+  valid_to: string | null
+  current: boolean
+  assigned_by: string
+}
+
+export interface PlantAssignInput {
+  species_id: string | null
+  identification_state: IdentificationState
+  custom_name?: string | null
+  notes?: string | null
+  /** Versión del catálogo curado vista por quien asigna (sólo la usa la RPC de Supabase; el backend local la conoce). */
+  catalog_version?: string | null
+}
+
 /** Clave de deduplicación de telemetría en el cliente. */
 export const telemetryKey = (t: Pick<Telemetry, 'sesion_arranque' | 'secuencia'>): string =>
   `${t.sesion_arranque}:${t.secuencia}`

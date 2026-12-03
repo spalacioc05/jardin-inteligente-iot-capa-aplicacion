@@ -6,6 +6,7 @@ import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Sparkline } from '@/components/charts/Sparkline'
 import { AnimatedNumber } from '@/components/AnimatedNumber'
+import { cn } from '@/lib/cn'
 import { fmtTime, QUALITY_LABEL, VARIABLES } from '@/lib/format'
 import { classifyDistance } from '@/lib/rules'
 
@@ -27,16 +28,21 @@ interface Props {
   history?: (number | null)[]
   loading?: boolean
   footer?: ReactNode
+  /** Si se da, la tarjeta es un botón que elige la pieza correspondiente del gemelo 3D. */
+  onSelect?: () => void
+  /** La pieza asociada está seleccionada en el gemelo. */
+  current?: boolean
 }
 
-export function MetricCard({ variable, value, quality, at, atSource, history, loading, footer }: Props) {
+export function MetricCard({ variable, value, quality, at, atSource, history, loading, footer, onSelect, current }: Props) {
   const v = VARIABLES[variable]
   if (loading) return <Card className="p-4"><Skeleton className="h-4 w-24" /><Skeleton className="mt-4 h-9 w-20" /><Skeleton className="mt-4 h-8 w-full" /></Card>
   const invalid = value === null || value === undefined
   const q: Quality = quality ?? (invalid ? 'SIN_DATO' : 'OK')
   const tank = variable === 'distancia_tanque_cm' ? classifyDistance(value ?? null) : null
   return (
-    <Card className="jd-enter jd-lift p-4" data-testid={`metric-${variable}`}>
+    <Card className={cn('jd-enter jd-lift p-4', onSelect && 'twin-card')} data-testid={`metric-${variable}`} aria-current={onSelect && current ? 'true' : undefined}>
+      {onSelect && <button type="button" className="twin-card-hit" data-testid={`metric-${variable}-select`} aria-label={`Ver ${v.label.toLowerCase()} en el gemelo 3D`} onClick={onSelect} />}
       <div className="flex items-center justify-between gap-2">
         <p className="flex items-center gap-2 text-sm font-medium text-ink-2">
           <span className="grid size-7 place-items-center rounded-lg" style={{ background: `color-mix(in srgb, ${v.color} 14%, transparent)`, color: v.color }}>{ICONS[variable]}</span>

@@ -93,3 +93,24 @@ export function leafGeometry({ length, width, droop, fold = 0.35, segments = 14 
   g.computeVertexNormals()
   return g
 }
+
+/** Matera cónica con estrías horizontales finas (impresa en 3D), de revolución. `ridges` = número de estrías. */
+export function ridgedPotGeometry(h: number, rBottom: number, rTop: number, ridges = 11): LatheGeometry {
+  const pts: Vector2[] = [new Vector2(0.001, 0), new Vector2(rBottom - 0.08, 0), new Vector2(rBottom - 0.02, 0.04)]
+  const bodyH = h - 0.16, steps = ridges * 6
+  for (let i = 0; i <= steps; i++) {
+    const u = i / steps
+    const r = rBottom + (rTop - rBottom) * u
+    // cada estría es una pequeña acanaladura: perfil seno entre crestas
+    pts.push(new Vector2(r + Math.sin(u * ridges * Math.PI * 2) * 0.028, 0.04 + bodyH * u))
+  }
+  pts.push(new Vector2(rTop + 0.07, h - 0.1), new Vector2(rTop + 0.05, h), new Vector2(rTop - 0.06, h), new Vector2(rTop - 0.1, h - 0.14), new Vector2(0.001, h - 0.14))
+  return new LatheGeometry(pts, 48)
+}
+
+/** Hoja de barquita: pequeña, carnosa y cóncava (pliegue fuerte por la nervadura, punta curvada). */
+export const boatLeafGeometry = () => leafGeometry({ length: 0.34, width: 0.2, droop: 1.3, fold: 1.1, segments: 7 })
+/** Hoja gruesa puntiaguda de roseta. */
+export const bladeLeafGeometry = () => leafGeometry({ length: 1.3, width: 0.42, droop: 0.5, fold: 0.7, segments: 8 })
+/** Hoja ancha de interior. */
+export const broadLeafGeometry = () => leafGeometry({ length: 1.0, width: 0.72, droop: 0.7, fold: 0.25, segments: 8 })

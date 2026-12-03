@@ -1,5 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { useLocation } from 'react-router-dom'
+import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeService as svc, resetFakeService } from '@/test/fakeService'
 import { status, telemetry } from '@/test/fixtures'
@@ -21,18 +20,16 @@ function irrigationRows(): Telemetry[] {
 }
 const page = (items: Telemetry[]) => ({ items, total: items.length, page: 1, page_size: 500 })
 
-function Where() { return <p data-testid="where">{useLocation().pathname}</p> }
-
 describe('OperationsPanel', () => {
   beforeEach(() => resetFakeService())
 
-  it('muestra el último ciclo de riego observado con su volumen nominal y el gemelo compacto', async () => {
+  it('muestra el último ciclo de riego observado con su volumen nominal', async () => {
     vi.mocked(svc.getTelemetryPage).mockResolvedValue(page(irrigationRows()) as never)
     renderPage(<OperationsPanel />)
     const cycle = await screen.findByTestId('ops-last-cycle')
     await waitFor(() => expect(cycle).toHaveTextContent(/L nominales/))
     expect(cycle).toHaveTextContent(/humedad \+/)
-    expect(screen.getByTestId('twin-svg')).toBeInTheDocument()
+    expect(screen.queryByTestId('twin-svg')).toBeNull() // el gemelo vive en su propia sección del Resumen
     expect(screen.getByTestId('ops-prediction')).toHaveAttribute('data-status')
   })
 
@@ -49,12 +46,5 @@ describe('OperationsPanel', () => {
     renderPage(<OperationsPanel />)
     expect(await screen.findByTestId('ops-no-recs')).toBeInTheDocument()
     expect(screen.getByTestId('ops-last-cycle')).toHaveTextContent('Sin ciclos de riego')
-  })
-
-  it('al elegir una pieza del gemelo compacto navega al gemelo completo', async () => {
-    renderPage(<><OperationsPanel /><Where /></>)
-    expect(await screen.findByTestId('where')).toHaveTextContent('/')
-    fireEvent.click(await screen.findByTestId('twin-bomba'))
-    expect(screen.getByTestId('where')).toHaveTextContent('/gemelo')
   })
 })

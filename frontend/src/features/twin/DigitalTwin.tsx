@@ -87,8 +87,8 @@ export function DigitalTwin({ model, selected, onSelect }: Props) {
     <svg viewBox="30 60 740 345" role="group" aria-label="Gemelo digital del montaje del jardín" className="h-auto w-full" data-testid="twin-svg" data-live={model.live}>
       <defs>
         <linearGradient id="twin-lightcone" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="var(--jd-warn)" stopOpacity="0.55" />
-          <stop offset="100%" stopColor="var(--jd-warn)" stopOpacity="0" />
+          <stop offset="0%" stopColor="#19ff3c" stopOpacity="0.6" />
+          <stop offset="100%" stopColor="#19ff3c" stopOpacity="0" />
         </linearGradient>
         <clipPath id="twin-tray-open"><polygon points={openPoly} /></clipPath>
       </defs>
@@ -111,8 +111,8 @@ export function DigitalTwin({ model, selected, onSelect }: Props) {
       {/* iluminación colgada bajo el borde delantero del brazo y su cono de luz (sólo si se reporta encendida) */}
       {model.lightOn && <polygon points={pts(P(40, 68, 226), P(230, 68, 226), P(300, 48, OPEN.floor), P(120, 48, OPEN.floor))} fill="url(#twin-lightcone)" pointerEvents="none" data-testid="twin-lightcone" />}
       <Part id="iluminacion" label="Iluminación de apoyo" {...p}>
-        <polygon points={pts(P(40, 64, 236), P(230, 64, 236), P(230, 64, 227), P(40, 64, 227))} fill={model.lightOn ? 'var(--jd-warn)' : 'var(--jd-surface)'} stroke="var(--jd-ink-2)" strokeWidth="1.5" />
-        {model.lightOn && <polygon points={pts(P(40, 64, 236), P(230, 64, 236), P(230, 64, 227), P(40, 64, 227))} fill="var(--jd-warn)" opacity="0.5" className="twin-glow" />}
+        <polygon points={pts(P(40, 64, 236), P(230, 64, 236), P(230, 64, 227), P(40, 64, 227))} fill={model.lightOn ? '#19ff3c' : 'var(--jd-surface)'} stroke="var(--jd-ink-2)" strokeWidth="1.5" />
+        {model.lightOn && <polygon points={pts(P(40, 64, 236), P(230, 64, 236), P(230, 64, 227), P(40, 64, 227))} fill="#19ff3c" opacity="0.5" className="twin-glow" />}
       </Part>
 
       {/* caja de circuitos: tapa con LED y buzzer; ESP32 «dentro» (ventana punteada) */}
@@ -214,7 +214,9 @@ export function DigitalTwin({ model, selected, onSelect }: Props) {
       <Part id="manguera" label="Manguera de riego" {...p}>
         <path d={tubeD} fill="none" stroke="transparent" strokeWidth="16" strokeLinecap="round" />
         <path d={tubeD} fill="none" stroke="var(--jd-water)" strokeWidth="7" opacity="0.28" strokeLinecap="round" />
-        <path d={tubeD} fill="none" stroke="var(--jd-water)" strokeWidth="2.5" strokeLinecap="round" strokeDasharray={model.pumpOn ? '8 8' : undefined} className={model.pumpOn ? 'twin-flow' : undefined} opacity={model.components.manguera.state === 'desconocido' ? 0.35 : 1} />
+        {/* sólo el estado reportado de la bomba: contorno verde estático, sin agua en movimiento ni caudal */}
+        {model.pumpOn && <path d={tubeD} fill="none" stroke="var(--jd-green-500)" strokeWidth="9" strokeLinecap="round" opacity="0.45" data-testid="twin-hose-active" />}
+        <path d={tubeD} fill="none" stroke="var(--jd-water)" strokeWidth="2.5" strokeLinecap="round" opacity={model.components.manguera.state === 'desconocido' ? 0.35 : 1} />
       </Part>
 
       {/* regla cualitativa de nivel (sin porcentaje de llenado) */}

@@ -10,7 +10,7 @@ const size = new Vector3()
 const center = new Vector3()
 
 export function SensorMarker() {
-  const { selected } = useScene()
+  const { selected, reduceMotion } = useScene()
   const scene = useThree((s) => s.scene)
   const lines = useRef<LineSegments>(null)
   const edges = useMemo(() => new EdgesGeometry(new BoxGeometry(1, 1, 1)), [])
@@ -38,8 +38,8 @@ export function SensorMarker() {
     l.position.copy(center)
     l.scale.copy(size).addScalar(0.18)
     const t = s.clock.elapsedTime
-    ;(l.material as import('three').LineBasicMaterial).opacity = 0.75 + Math.sin(t * 3.2) * 0.2
-    s.invalidate()
+    ;(l.material as import('three').LineBasicMaterial).opacity = reduceMotion ? 0.9 : 0.75 + Math.sin(t * 3.2) * 0.2
+    if (!reduceMotion) s.invalidate()
   })
   return (
     <lineSegments ref={lines} geometry={edges} visible={false} renderOrder={20} userData={{ noBounds: true, noVariant: true }} raycast={() => null}>

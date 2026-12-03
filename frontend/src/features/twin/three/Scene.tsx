@@ -3,6 +3,7 @@ import { ContactShadows, OrbitControls } from '@react-three/drei'
 import { useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { MOUSE, TOUCH } from 'three'
+import type { PlantFamily } from '../plantFamily'
 import type { TwinComponentId, TwinModel } from '../twinModel'
 import { deriveVisuals } from '../twinVisuals'
 import { CameraController, type CameraCommand } from './CameraController'
@@ -29,9 +30,12 @@ export interface SceneProps {
   command: CameraCommand | null
   onUserMove: () => void
   labelRefs: LabelRefs
+  plantFamily: PlantFamily
+  /** Permite girar/acercar con el gesto (en móvil se activa con un botón para no atrapar el scroll de la página). */
+  interactive: boolean
 }
 
-export function Scene({ model, selected, hovered, onSelect, onHover, exploded, ghost, labels, dark, command, onUserMove, labelRefs }: SceneProps) {
+export function Scene({ model, selected, hovered, onSelect, onHover, exploded, ghost, labels, dark, command, onUserMove, labelRefs, plantFamily, interactive }: SceneProps) {
   const mats = useMemo(() => createMaterials(), [])
   useEffect(() => () => mats.dispose(), [mats])
   const explodeRef = useRef(0)
@@ -39,9 +43,10 @@ export function Scene({ model, selected, hovered, onSelect, onHover, exploded, g
   const vis = useMemo(() => deriveVisuals(model), [model])
   const invalidate = useThree((s) => s.invalidate)
 
-  const ctx: SceneCtx = { model, vis, mats, selected, hovered, onSelect, onHover, explodeRef, ghostRef, ghost, labels, dark }
+  const reduceMotion = useMemo(() => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches, [])
+  const ctx: SceneCtx = { model, vis, mats, selected, hovered, onSelect, onHover, explodeRef, ghostRef, ghost, labels, dark, plantFamily, reduceMotion }
   // cualquier cambio de estado se refleja en un fotograma (el bucle es «a demanda»)
-  useEffect(() => { invalidate() }, [model, vis, selected, hovered, labels, ghost, dark, invalidate])
+  useEffect(() => { invalidate() }, [model, vis, selected, hovered, labels, ghost, dark, plantFamily, invalidate])
   const target = VIEWS[DEFAULT_VIEW].target
 
   return (
@@ -57,7 +62,7 @@ export function Scene({ model, selected, hovered, onSelect, onHover, exploded, g
       <LabelProjector refs={labelRefs} enabled={labels} />
       <CameraController command={command} onUserMove={onUserMove} />
       <OrbitControls
-        makeDefault enableDamping dampingFactor={0.12} target={target as unknown as [number, number, number]}
+        makeDefault enabled={interactive} enableDamping dampingFactor={0.12} target={target as unknown as [number, number, number]}
         minDistance={5} maxDistance={48} maxPolarAngle={Math.PI * 0.62} screenSpacePanning
         mouseButtons={{ LEFT: MOUSE.ROTATE, MIDDLE: MOUSE.DOLLY, RIGHT: MOUSE.PAN }}
         touches={{ ONE: TOUCH.ROTATE, TWO: TOUCH.DOLLY_PAN }}

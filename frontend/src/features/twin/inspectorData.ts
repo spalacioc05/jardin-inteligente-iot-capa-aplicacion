@@ -78,7 +78,7 @@ export const FIXED_RULES: Partial<Record<TwinComponentId, string>> = {
 
 /** Información técnica documentada del componente. Los valores de fabricante son típicos y no están calibrados en este montaje. */
 export const TECH_INFO: Partial<Record<TwinComponentId, string[]>> = {
-  esp32: ['Microcontrolador de doble núcleo con Wi-Fi y Bluetooth; lógica de 3,3 V.', 'Alojada dentro de la caja de circuitos.'],
+  esp32: ['Microcontrolador de doble núcleo con Wi-Fi y Bluetooth; lógica de 3,3 V.', 'Alojada dentro de la caja de circuitos (ubicación aproximada).'],
   ultrasonico: ['HC-SR04: dos transductores (emisor y receptor), 5 V.', 'Rango útil de 2 a 400 cm (dato típico del fabricante).'],
   dht11: ['Sensor digital de temperatura y humedad del aire.', 'Resolución de 1 °C y 1 % (dato típico del fabricante).'],
   ldr: ['Fotorresistencia con módulo comparador y potenciómetro.', 'Lectura analógica relativa: no son lux.', 'Ubicación aproximada: no confirmada en las fotografías.'],
@@ -87,11 +87,11 @@ export const TECH_INFO: Partial<Record<TwinComponentId, string[]>> = {
   rele: ['Módulo de 2 canales de relé, junto a la caja de circuitos.', 'Cableado de los canales no confirmado en las fotografías.'],
   leds: ['Tres LED en fila sobre la tapa: rojo al fondo, amarillo y verde al frente.'],
   buzzer: ['Buzzer activo negro cilíndrico sobre la tapa de la caja de circuitos.'],
-  iluminacion: ['Tira o panel de luz bajo el brazo.', 'Ubicación aproximada: no confirmada en las fotografías.'],
+  iluminacion: ['Panel de luz verde intensa bajo la placa superior del brazo (en la fotografía real baña de verde la columna y la planta).', 'Ubicación aproximada: no confirmada en las fotografías.'],
   caja: ['Caja gris impresa en 3D con tapa. Contiene la ESP32 y el cableado; en las fotografías está abierta.'],
   tanque: ['Caja gris impresa en 3D con tapa; el HC-SR04 va en la tapa y la bomba, dentro.'],
   manguera: ['Manguera transparente: sale del orificio de la tapa del tanque, sube, se curva y pasa por el brazo hasta la matera.'],
-  planta: ['Matera de terracota normal con una planta conceptual: aún no aparece en las fotografías.'],
+  planta: ['Matera gris con estrías horizontales (impresa en 3D), cónica, sobre la bandeja abierta.', 'Planta rastrera de tallos que suben y se arquean, con hojas pequeñas, carnosas y cóncavas, verdes con matiz morado.', 'Identificación tentativa: Callisia (Tradescantia) navicularis, pendiente de confirmación. No es cactus ni roseta.'],
   base: ['Placa gris clara impresa en 3D; bajo las dos cajas traseras, una placa negra más pequeña.'],
   bandeja: ['Bandeja abierta de paredes bajas con un listón interior; el DHT11 se fija a su borde derecho.'],
   columna: ['Columna gris con esquina superior curva que pasa a un brazo horizontal con una ranura longitudinal.'],

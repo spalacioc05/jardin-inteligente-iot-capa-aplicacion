@@ -104,3 +104,10 @@ export const leafTexture = () => make(128, 256, (g, w, h) => {
     g.beginPath(); g.moveTo(w / 2, y); g.lineTo(6, y - 30); g.moveTo(w / 2, y); g.lineTo(w - 6, y - 30); g.stroke()
   }
 }, true)
+
+/** Resplandor radial blanco → transparente (se tiñe con el color del material): halo de la iluminación. */
+export const glowTexture = () => make(128, 128, (g, w, h) => {
+  const grad = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2)
+  grad.addColorStop(0, 'rgba(255,255,255,1)'); grad.addColorStop(0.35, 'rgba(255,255,255,0.45)'); grad.addColorStop(1, 'rgba(255,255,255,0)')
+  g.clearRect(0, 0, w, h); g.fillStyle = grad; g.fillRect(0, 0, w, h)
+}, true)

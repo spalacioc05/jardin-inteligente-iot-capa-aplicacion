@@ -3,7 +3,7 @@
 import { useFrame } from '@react-three/fiber'
 import { Vector3 } from 'three'
 import type { MutableRefObject } from 'react'
-import type { TwinComponentId, TwinModel } from '../twinModel'
+import { ORIGIN_TEXT, type TwinComponentId, type TwinModel } from '../twinModel'
 import { deriveVisuals } from '../twinVisuals'
 import { explodeOffset, PART_IDS, PARTS } from './registry'
 import { useScene } from './sceneContext'
@@ -58,12 +58,14 @@ export function LabelLayer({ model, selected, hovered, ghost, exploded, refs, on
             data-testid={`twin3d-label-${id}`}
             data-selected={selected === id}
             data-state={info.state}
+            data-origin={info.origin ?? undefined}
             aria-pressed={selected === id}
-            aria-label={`${info.name}: ${info.summary}`}
+            aria-label={`${info.name}: ${info.summary}${info.origin ? ` · Dato ${ORIGIN_TEXT[info.origin].label.toLowerCase()}` : ''}${spec.approximate ? ' · posición aproximada' : ''}`}
             onClick={() => onSelect(id)}
           >
             <span className="twin3d-label-name">{spec.short}</span>
             {reading && !info.passive && <span className="twin3d-label-value">{reading}</span>}
+            {info.origin && <span className="twin-origin twin3d-label-origin" data-origin={info.origin} data-testid={`twin3d-origin-${id}`}>{ORIGIN_TEXT[info.origin].short}</span>}
           </button>
         )
       })}

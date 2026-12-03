@@ -12,6 +12,7 @@ import { AlertTriangle, RotateCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { DigitalTwin } from './DigitalTwin'
+import type { PlantFamily } from './plantFamily'
 import type { TwinComponentId, TwinModel } from './twinModel'
 import { detectWebGL } from './webgl'
 
@@ -26,6 +27,12 @@ export interface DigitalTwin3DProps {
   /** Enfoca la cámara al seleccionar (por defecto, sí). */
   autoFocus?: boolean
   className?: string
+  /** Familia de planta que se dibuja (por defecto, 'rastrera'). Punto de integración: `useTwinPlantFamily()` en plantFamily.ts. */
+  plantFamily?: PlantFamily
+  /** Cambia en cada selección externa (tarjeta, lista…) para re-enfocar la cámara aunque la pieza ya estuviera elegida. */
+  focusNonce?: number
+  /** Visor más bajo (Resumen). */
+  compact?: boolean
   /** Fuerza la alternativa SVG (p. ej. si el usuario eligió la vista 2D). */
   forceFallback?: boolean
 }
@@ -47,7 +54,7 @@ export function FallbackNotice({ reason, onRetry }: { reason: string; onRetry?: 
   )
 }
 
-export function DigitalTwin3D({ model, selected, onSelect, simulatedLabel, autoFocus, className, forceFallback }: DigitalTwin3DProps) {
+export function DigitalTwin3D({ model, selected, onSelect, simulatedLabel, autoFocus, className, forceFallback, plantFamily, focusNonce, compact }: DigitalTwin3DProps) {
   const [webgl] = useState(() => detectWebGL())
   const [failure, setFailure] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
@@ -67,8 +74,8 @@ export function DigitalTwin3D({ model, selected, onSelect, simulatedLabel, autoF
   }
   return (
     <Boundary key={attempt} onError={failed} fallback={svg}>
-      <Suspense fallback={<Skeleton className="h-[30rem] w-full" />}>
-        <TwinViewer3D model={model} selected={selected} onSelect={onSelect} simulatedLabel={simulatedLabel} autoFocus={autoFocus} className={className} onContextLost={lost} />
+      <Suspense fallback={<Skeleton className={compact ? 'h-[22rem] w-full sm:h-[28rem]' : 'h-[30rem] w-full'} />}>
+        <TwinViewer3D model={model} selected={selected} onSelect={onSelect} simulatedLabel={simulatedLabel} autoFocus={autoFocus} className={className} onContextLost={lost} plantFamily={plantFamily} focusNonce={focusNonce} compact={compact} />
       </Suspense>
     </Boundary>
   )

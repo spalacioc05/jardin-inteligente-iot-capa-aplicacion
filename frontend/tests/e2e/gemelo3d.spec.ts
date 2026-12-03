@@ -55,11 +55,9 @@ test('carga el modelo 3D: lienzo, escena lista, rótulo SIMULADO dentro del viso
   expect(errors).toEqual([])
 })
 
-test('three solo se descarga al abrir el gemelo 3D: el resumen no lo carga y el esquema 2D tampoco', async ({ page }) => {
+test('three solo se descarga cuando se muestra un gemelo 3D: las demás páginas y el esquema 2D no lo cargan', async ({ page }) => {
   const heavy: string[] = []
   page.on('request', (r) => { if (/assets\/three-[^/]*\.js/.test(r.url())) heavy.push(r.url()) })
-  await page.goto('/')
-  await expect(page.getByTestId('operations-panel')).toBeVisible()
   await page.goto('/dispositivos')
   await expect(page.locator('main#contenido')).toBeVisible({ timeout: 20_000 })
   await expect(page.getByRole('heading', { name: /Dispositivos/ }).first()).toBeVisible({ timeout: 20_000 })
@@ -67,6 +65,8 @@ test('three solo se descarga al abrir el gemelo 3D: el resumen no lo carga y el 
   await page.evaluate(() => localStorage.setItem('jardin.twin.view', '2d'))
   await page.goto('/gemelo')
   await expect(page.getByTestId('twin-svg')).toBeVisible()
+  await page.goto('/') // con la preferencia 2D, el Resumen tampoco lo descarga
+  await expect(page.getByTestId('dashboard-twin').getByTestId('twin-svg')).toBeVisible()
   expect(heavy).toEqual([])
   await page.evaluate(() => localStorage.removeItem('jardin.twin.view'))
   await page.goto('/gemelo')
@@ -249,8 +249,8 @@ test('LED, buzzer y emergencia siguen la distancia del tanque; la bomba solo se 
   await expect(viewer).toHaveAttribute('data-pump-on', 'true', { timeout: 40_000 })
   await expect(viewer).toHaveAttribute('data-led', 'VERDE')
   await page.getByTestId('twin-list').getByRole('button', { name: 'Manguera de riego' }).click()
-  await expect(page.getByTestId('twin-info')).toContainText('Flujo representado')
-  await expect(page.getByTestId('twin-info')).toContainText('no es una medición de caudal')
+  await expect(page.getByTestId('twin-info')).toContainText('Trayecto resaltado')
+  await expect(page.getByTestId('twin-info')).toContainText('no es una medición de caudal ni muestra agua en movimiento')
   await scenario(request, 'normal')
   await expect(viewer).toHaveAttribute('data-pump-on', 'false', { timeout: 40_000 })
   await expect(viewer).toHaveAttribute('data-buzzer', 'false')

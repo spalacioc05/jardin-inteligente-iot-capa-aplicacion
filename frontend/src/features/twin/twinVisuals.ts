@@ -20,6 +20,8 @@ export interface TwinVisuals {
   live: boolean
   simulated: boolean
   pump: Tri
+  /** Bloqueo por tiempo de la bomba (reposo) reportado. */
+  lockout: Tri
   light: Tri
   buzzer: Tri
   led: Record<LedColor, Tri>
@@ -62,7 +64,7 @@ export function deriveVisuals(model: TwinModel): TwinVisuals {
   })
   return {
     live, simulated: model.simulated,
-    pump: tri(model.pumpOn), light: tri(model.lightOn), buzzer: tri(model.buzzerOn), led,
+    pump: tri(model.pumpOn), lockout: tri(model.pumpLockout), light: tri(model.lightOn), buzzer: tri(model.buzzerOn), led,
     ledActive: live ? model.led : null,
     wifi: model.online && live,
     emergency: live && (r.emergency || model.led === 'ROJO'),
@@ -89,6 +91,7 @@ export function twinDataAttributes(v: TwinVisuals): Record<string, string> {
     'data-simulated': String(v.simulated),
     'data-pump-on': String(v.pump === 'on'),
     'data-pump': v.pump,
+    'data-lockout': v.lockout,
     'data-light-on': String(v.light === 'on'),
     'data-light': v.light,
     'data-buzzer': String(v.buzzer === 'on'),

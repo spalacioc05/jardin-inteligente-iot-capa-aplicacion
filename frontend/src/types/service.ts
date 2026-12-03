@@ -1,6 +1,6 @@
 import type {
   AdapterKind, Command, CommandRequest, ConfigState, ConfigValues, DeviceStatus, DeviceSummary,
-  EventFilters, GardenEvent, InventoryItem, MaintenanceEntry, MaintenanceInput, MaintenanceType, Page, Principal, QualityError, QualitySummary, RealtimeMessage, Scenario, Series, Summary,
+  DevicePlant, EventFilters, GardenEvent, InventoryItem, MaintenanceEntry, MaintenanceInput, MaintenanceType, Page, PlantAssignInput, Principal, QualityError, QualitySummary, RealtimeMessage, Scenario, Series, Summary,
   SystemInfo, Telemetry, VariableKey,
 } from './api'
 
@@ -61,6 +61,11 @@ export interface GardenService {
   listMaintenance(deviceId: string): Promise<MaintenanceEntry[]>
   addMaintenance(deviceId: string, input: MaintenanceInput): Promise<MaintenanceEntry>
   voidMaintenance(id: number, reason: string): Promise<MaintenanceEntry>
+
+  /** «Mi planta»: dato descriptivo con historial de sólo inserción. No modifica parámetros del hardware ni límites de seguridad. */
+  getDevicePlant(deviceId: string): Promise<DevicePlant | null>
+  listDevicePlants(deviceId: string): Promise<DevicePlant[]>
+  assignDevicePlant(deviceId: string, input: PlantAssignInput): Promise<DevicePlant>
 
   listScenarios(): Promise<Scenario[]>
   setScenario(deviceId: string, scenario: string): Promise<void>

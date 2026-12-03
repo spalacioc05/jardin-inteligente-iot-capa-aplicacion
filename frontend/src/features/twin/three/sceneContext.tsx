@@ -1,6 +1,7 @@
 import { createContext, useContext, type MutableRefObject } from 'react'
 import type { TwinComponentId, TwinModel } from '../twinModel'
 import type { TwinVisuals } from '../twinVisuals'
+import type { PlantFamily } from '../plantFamily'
 import type { Materials } from './materials'
 
 export interface SceneCtx {
@@ -19,6 +20,9 @@ export interface SceneCtx {
   ghost: boolean
   labels: boolean
   dark: boolean
+  plantFamily: PlantFamily
+  /** `prefers-reduced-motion`: sin parpadeos ni giros; los estados siguen visibles de forma estática. */
+  reduceMotion: boolean
 }
 
 export const SceneContext = createContext<SceneCtx | null>(null)

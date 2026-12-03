@@ -47,9 +47,16 @@ export function createMaterials() {
     wireYellow: std('#e5c02e', { roughness: 0.5 }),
     // matera, tierra y planta
     terracotta: std('#ffffff', { roughness: 0.88, map: terra }),
+    // matera real: gris, con estrías horizontales impresas en 3D
+    potGray: std('#8d9298', { roughness: 0.74, bump: layers, bumpScale: 0.45 }),
     soil: std('#7d7468', { roughness: 1, map: soilTex }),
     leaf: new MeshStandardMaterial({ color: '#ffffff', map: leaf, roughness: 0.55, side: DoubleSide }),
-    stem: std('#4d8f3e', { roughness: 0.6 }),
+    stem: std('#6a9a4a', { roughness: 0.6 }),
+    // hojas pequeñas y carnosas: el color verde/morado se asigna por instancia
+    leafFleshy: new MeshStandardMaterial({ color: '#ffffff', roughness: 0.42, side: DoubleSide }),
+    leafSucculent: new MeshStandardMaterial({ color: '#8fae95', roughness: 0.55, side: DoubleSide }),
+    leafInterior: new MeshStandardMaterial({ color: '#3f8a47', roughness: 0.45, side: DoubleSide }),
+    leafNeutral: new MeshStandardMaterial({ color: '#8a9a8a', roughness: 0.9, flatShading: true }),
     // manguera transparente (opacidad + brillo; sin «transmission» para no pagar un pase extra)
     hose: new MeshPhysicalMaterial({ color: '#8fcbe8', transparent: true, opacity: 0.5, roughness: 0.08, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05, depthWrite: false }),
     water: new MeshStandardMaterial({ color: '#2d9bdc', emissive: '#1e7fc0', emissiveIntensity: 0.9, transparent: true, opacity: 0.85, roughness: 0.2 }),
@@ -57,7 +64,7 @@ export function createMaterials() {
     ledRed: new MeshStandardMaterial({ color: '#7a1414', emissive: '#ff2a1a', emissiveIntensity: 0, roughness: 0.25 }),
     ledYellow: new MeshStandardMaterial({ color: '#8a6a0c', emissive: '#ffc21a', emissiveIntensity: 0, roughness: 0.25 }),
     ledGreen: new MeshStandardMaterial({ color: '#0f5a24', emissive: '#27e05a', emissiveIntensity: 0, roughness: 0.25 }),
-    lamp: new MeshStandardMaterial({ color: '#f5efe0', emissive: '#ffb347', emissiveIntensity: 0, roughness: 0.4 }),
+    lamp: new MeshStandardMaterial({ color: '#d6ffe0', emissive: '#19ff3c', emissiveIntensity: 0, roughness: 0.4 }),
   }
   const textures: Texture[] = [layers, hatch, leaf, terra, soilTex, pcbDark, pcbGreen, pcbBlue, pcbYellow]
   const materials: Material[] = Object.values(m)
