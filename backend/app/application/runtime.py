@@ -15,6 +15,7 @@ from app.domain.models import (
     AdapterHealth,
     AdapterKind,
     CommandAck,
+    CommandKind,
     ConfigValues,
     DeviceCommand,
     DeviceInfo,
@@ -149,6 +150,12 @@ class DeviceManager:
         """¿La fuente de este dispositivo sólo transmite (p. ej. USB serial con el firmware actual)?"""
         a = self.adapters.get(device_id)
         return bool(a and a.read_only)
+
+    def supports_command(self, device_id: str, kind: CommandKind) -> bool:
+        """¿La fuente puede entregar esta orden ahora? (USB serial: sólo lo que el firmware declaró)."""
+        a = self.adapters.get(device_id)
+        fn = getattr(a, "supported_commands", None)
+        return kind in fn() if callable(fn) else True
 
     def scenario(self, device_id: str) -> str | None:
         a = self.adapters.get(device_id)

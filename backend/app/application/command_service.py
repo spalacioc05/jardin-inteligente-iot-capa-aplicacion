@@ -76,6 +76,9 @@ class CommandService:
         """Motivos por los que la orden NO debería enviarse según el estado conocido."""
         if getattr(self.gateway, "is_read_only", lambda _d: False)(device_id):
             return [Reason.COMANDO_NO_SOPORTADO]  # fuente de sólo lectura: ni siquiera «detener»
+        supports = getattr(self.gateway, "supports_command", None)
+        if supports is not None and not supports(device_id, req.comando):
+            return [Reason.COMANDO_NO_SOPORTADO]
         if req.comando is CommandKind.RIEGO_MANUAL and req.estado == "OFF":
             return []  # detener la bomba nunca se bloquea
         rec = self.ingest.latest(device_id)

@@ -101,6 +101,12 @@ class Settings(BaseSettings):
     serial_max_frame_lines: int = Field(default=24, ge=8, le=64)
     serial_backoff_initial_s: float = Field(default=1.0, gt=0, le=30)
     serial_backoff_max_s: float = Field(default=30.0, ge=1, le=300)
+    # Órdenes por USB: DESHABILITADAS por defecto. Aun con firmware bidireccional sólo se envían si se activa
+    # explícitamente (tras validar el firmware en banco) y el firmware las declara en `caps`.
+    serial_commands_enabled: bool = False
+    serial_heartbeat_s: float = Field(
+        default=2.0, ge=0.5, le=4.0
+    )  # el firmware exige un latido cada < 5 s
     serial_exclusive: bool = (
         True  # TIOCEXCL: ningún otro proceso puede abrir el puerto mientras esté en uso
     )

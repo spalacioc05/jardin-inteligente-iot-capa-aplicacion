@@ -23,6 +23,12 @@ Reglas del parser (ver `parse_block`): una lectura «no disponible» es `None` (
 acepta si trae las tres líneas de estado de actuadores (`Bomba`, `Iluminacion`, `Indicadores`), porque un
 actuador desconocido no puede declararse «apagado»; las líneas de sensor ausentes o ilegibles quedan en `None`.
 
+Firmware con protocolo bidireccional (rama `feature/serial-bidireccional`, ver contracts/serial-bidireccional.md):
+si emite líneas JSON (`hello`/`tel`) el adaptador las usa (identidad REAL `boot`/`seq`, modos efectivos), consulta
+`caps.get` (consulta inocua) y SÓLO SI `SERIAL_COMMANDS_ENABLED=true` y el firmware declara órdenes en `caps` envía
+`cmd` con CRC y latidos `hb`; las confirmaciones salen únicamente de los `ack` del firmware. Con el firmware anterior
+(sólo texto) NUNCA se escribe en el puerto y el dispositivo es de sólo lectura.
+
 Identidad: el firmware no informa sesión de arranque ni secuencia ni hora UTC. El adaptador sintetiza
 `sesion_arranque = adp-…` (marcada `es_sintetica` en la base de datos) y una secuencia monótona; detecta el
 reinicio de la placa por el banner de la ROM (`rst:`/`ets `) y abre una sesión nueva. Sin `recorded_at`, rige la
@@ -44,7 +50,16 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol
 from uuid import uuid4
 
-from app.domain.models import AdapterHealth, AdapterKind, ConfigValues, DeviceCommand, Reason
+from app.domain.models import (
+    AdapterHealth,
+    AdapterKind,
+    CommandKind,
+    ConfigValues,
+    DeviceCommand,
+    Reason,
+    utcnow,
+)
+from app.infrastructure.adapters import serial_protocol as sp
 from app.infrastructure.adapters.base import AdapterError, AdapterSink, DeviceAdapter
 from app.settings import Settings
 
@@ -175,9 +190,12 @@ def parse_block(lines: list[str]) -> ParsedFrame:
 # ------------------------------------------------------------------------------ ensamblador
 @dataclass
 class Emit:
-    kind: str  # "frame" | "discard" | "reset"
+    kind: str  # "frame" | "discard" | "reset" | "json"
     frame: ParsedFrame | None = None
     reason: str | None = None
+    obj: dict | None = (
+        None  # línea JSON del protocolo bidireccional ya validada (CRC, versión, tipo)
+    )
 
 
 class FrameAssembler:
@@ -235,6 +253,14 @@ class FrameAssembler:
             self._drop(out, "reinicio_del_dispositivo")
             out.append(Emit("reset"))
             return
+        if text.startswith(
+            "{"
+        ):  # protocolo bidireccional: una línea JSON completa (fuera del bloque de texto)
+            try:
+                out.append(Emit("json", obj=sp.parse_line(text)))
+            except sp.ProtocolError as exc:
+                out.append(Emit("discard", reason=f"json_invalido: {exc}"))
+            return
         if START_RE.match(text):
             if self._frame is not None:
                 out.append(Emit("discard", reason="trama_incompleta"))  # el anterior nunca se cerró
@@ -257,9 +283,10 @@ class FrameAssembler:
 
 # ------------------------------------------------------------------------------ puerto
 class SerialLink(Protocol):
-    """Lo mínimo que el adaptador necesita del puerto. Sólo lectura: no hay `write`."""
+    """Lo mínimo que el adaptador necesita del puerto. `write` sólo se usa con el protocolo bidireccional."""
 
     def read(self, max_bytes: int) -> bytes: ...  # b"" si venció el tiempo de espera
+    def write(self, data: bytes) -> None: ...
     def close(self) -> None: ...
 
 
@@ -279,7 +306,7 @@ def open_serial_port(
     ser.port = port
     ser.baudrate = baudrate
     ser.timeout = read_timeout_s
-    ser.write_timeout = 0  # nunca se escribe; si algo lo intentara, no se bloquea
+    ser.write_timeout = 1.0  # sólo se escribe con el protocolo bidireccional habilitado
     ser.dtr = False
     ser.rts = False
     if exclusive and sys.platform != "win32":
@@ -292,6 +319,10 @@ def open_serial_port(
     class _Link:
         def read(self, max_bytes: int) -> bytes:
             return ser.read(max(1, min(max_bytes, ser.in_waiting or 1)))
+
+        def write(self, data: bytes) -> None:
+            ser.write(data)
+            ser.flush()
 
         def close(self) -> None:
             with contextlib.suppress(Exception):
@@ -322,7 +353,6 @@ def list_serial_ports() -> list[dict[str, Any]]:
 # ------------------------------------------------------------------------------ adaptador
 class SerialUsbAdapter(DeviceAdapter):
     kind = AdapterKind.SERIAL_USB
-    read_only = True
 
     def __init__(
         self,
@@ -361,10 +391,36 @@ class SerialUsbAdapter(DeviceAdapter):
         self._last_byte_at: float | None = None
         self._opened_at: float | None = None
         self._was_down = False
+        # --- protocolo bidireccional (sólo si el firmware lo habla)
+        self._write_lock = asyncio.Lock()
+        self._heartbeat: asyncio.Task | None = None
+        self._proto_seen_at: float | None = None  # último `tel` JSON recibido
+        self._proto_boot: str | None = None
+        self._caps: sp.Capabilities | None = None
+        self._caps_asked_at: float | None = None
+        self._modes: dict[str, str | None] = {"modo_bomba": None, "modo_iluminacion": None}
+        self._pending: dict[str, DeviceCommand] = {}
+        self._sent = Counter[str]()
         self.note = (
-            "USB serial de SÓLO LECTURA: el firmware actual transmite y no recibe órdenes. "
-            "Identidad de sesión y secuencia sintetizadas por el adaptador; sin hora UTC del dispositivo."
+            "USB serial de SÓLO LECTURA mientras el firmware no declare órdenes (el firmware anterior sólo transmite). "
+            "Sin protocolo: identidad de sesión/secuencia sintetizadas y sin hora UTC del dispositivo."
         )
+
+    # ------------------------------------------------------------------ capacidades negociadas
+    @property
+    def protocol_active(self) -> bool:
+        """¿El firmware habla el protocolo JSON? (un `tel` válido en los últimos 5 s)."""
+        return self._proto_seen_at is not None and self._clock() - self._proto_seen_at <= 5.0
+
+    @property
+    def read_only(self) -> bool:  # type: ignore[override]
+        """Sólo lectura salvo que el operador lo habilite Y el firmware declare órdenes en `caps`."""
+        return not (self.s.serial_commands_enabled and self._caps is not None and self._caps.cmds)
+
+    def supported_commands(self) -> set[CommandKind]:
+        if self.read_only or self._caps is None:
+            return set()
+        return set(self._caps.cmds)
 
     # ------------------------------------------------------------------ ciclo de vida
     async def start(self, sink: AdapterSink) -> None:
@@ -379,6 +435,10 @@ class SerialUsbAdapter(DeviceAdapter):
             target=self._reader, name=f"serial-reader-{self.device_id}", daemon=True
         )
         self._thread.start()
+        # consulta de capacidades (inocua) siempre; los latidos sólo con las órdenes habilitadas
+        self._heartbeat = asyncio.create_task(
+            self._heartbeat_loop(), name=f"serial-hb-{self.device_id}"
+        )
 
     async def stop(self) -> None:
         self._state = "stopped"
@@ -389,23 +449,96 @@ class SerialUsbAdapter(DeviceAdapter):
             link.close()  # desbloquea la lectura en curso y libera el puerto
         if self._thread is not None:
             await asyncio.to_thread(self._thread.join, self.s.serial_read_timeout_s + 3)
-        if self._consumer is not None:
-            self._consumer.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await self._consumer
+        for t in (self._heartbeat, self._consumer):
+            if t is not None:
+                t.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await t
 
-    # ------------------------------------------------------------------ sólo lectura
+    # ------------------------------------------------------------------ órdenes (sólo con protocolo + habilitación)
+    async def _write(self, data: bytes) -> None:
+        link = self._link
+        if link is None:
+            raise AdapterError(Reason.DISPOSITIVO_DESCONECTADO, "Puerto serial cerrado")
+        async with self._write_lock:
+            try:
+                await asyncio.to_thread(link.write, data)
+            except Exception as exc:  # noqa: BLE001
+                self._error(f"escritura: {type(exc).__name__}: {exc}")
+                raise AdapterError(
+                    Reason.ERROR_DE_ENVIO, "No se pudo escribir en el puerto"
+                ) from exc
+
     async def send_command(self, cmd: DeviceCommand) -> None:
-        raise AdapterError(
-            Reason.COMANDO_NO_SOPORTADO,
-            "Enlace USB serial de sólo lectura: el firmware actual no recibe órdenes.",
-        )
+        if self.read_only or self._caps is None:
+            raise AdapterError(
+                Reason.COMANDO_NO_SOPORTADO,
+                "Enlace USB serial de sólo lectura: el firmware no declara órdenes o no están habilitadas.",
+            )
+        if not self.protocol_active:
+            raise AdapterError(Reason.DISPOSITIVO_DESCONECTADO, "El firmware no responde por USB")
+        if cmd.comando not in self._caps.cmds:
+            raise AdapterError(Reason.COMANDO_NO_SOPORTADO, "El firmware no soporta esta orden")
+        if sp.UUID_RE.match(cmd.command_id) is None:
+            raise AdapterError(Reason.ERROR_DE_ENVIO, "El identificador de la orden no es un UUID")
+        if cmd.estado not in sp.STATES[cmd.comando]:
+            raise AdapterError(Reason.COMANDO_NO_SOPORTADO, f"Estado inválido: {cmd.estado}")
+        ttl_ms = int((cmd.expires_at - utcnow()).total_seconds() * 1000)
+        if ttl_ms < 500:
+            raise AdapterError(Reason.COMANDO_EXPIRADO, "La orden caducó antes de enviarse")
+        body: dict[str, Any] = {
+            "v": sp.PROTOCOL_VERSION,
+            "t": "cmd",
+            "id": cmd.command_id,
+            "k": cmd.comando.value,
+            "estado": cmd.estado,
+            "ttl_ms": min(ttl_ms, self._caps.ttl_max_ms),
+        }
+        if cmd.comando is CommandKind.RIEGO_MANUAL and cmd.estado == "ON":
+            dur = cmd.duracion_s
+            if dur is None or not 1 <= dur <= self._caps.bomba_max_s:
+                raise AdapterError(
+                    Reason.DURACION_INVALIDA, "Duración fuera del límite del firmware"
+                )
+            body["dur_s"] = dur
+        self._pending[cmd.command_id] = cmd
+        try:
+            await self._write(sp.encode_line(body))
+        except AdapterError:
+            self._pending.pop(cmd.command_id, None)
+            raise
+        self._sent["cmd"] += 1
 
     async def send_config(self, version: int, values: ConfigValues) -> None:
         raise AdapterError(
             Reason.COMANDO_NO_SOPORTADO,
-            "Enlace USB serial de sólo lectura: el firmware actual no recibe configuración.",
+            "Enlace USB serial: el firmware no admite configuración remota de umbrales.",
         )
+
+    async def _heartbeat_loop(self) -> None:
+        """Latido mientras un modo sea MANUAL (si no llega, el firmware vuelve solo a AUTO) y consulta de capacidades."""
+        beat = self.s.serial_heartbeat_s
+        while True:
+            await asyncio.sleep(beat)
+            try:
+                if not self.protocol_active:
+                    continue
+                if self._caps is None and (
+                    self._caps_asked_at is None or self._clock() - self._caps_asked_at >= 5.0
+                ):
+                    self._caps_asked_at = self._clock()
+                    await self._write(sp.encode_line({"v": sp.PROTOCOL_VERSION, "t": "caps.get"}))
+                elif (
+                    self.s.serial_commands_enabled
+                    and self._caps is not None
+                    and "MANUAL" in self._modes.values()
+                ):
+                    await self._write(sp.encode_line({"v": sp.PROTOCOL_VERSION, "t": "hb"}))
+                    self._sent["hb"] += 1
+            except AdapterError:
+                pass  # el puerto cayó: el reintento lo gobierna el lector
+            except Exception:  # pragma: no cover
+                log.exception("latido serial")
 
     # ------------------------------------------------------------------ hilo lector
     def _post(self, kind: str, payload: Any = None) -> None:
@@ -493,11 +626,15 @@ class SerialUsbAdapter(DeviceAdapter):
                     self._counters["invalid"] += 1
                     self._discards[(payload.reason or "?").split(":")[0]] += 1
                     self._error(f"bloque descartado: {payload.reason}")
+                elif kind == "json":
+                    await self._on_json(payload.obj or {})
                 elif kind == "reset":
                     self._on_device_reset()
                 elif kind == "open":
                     self._last_error = None
                 elif kind == "down":
+                    self._proto_seen_at = None  # tras una caída se renegocian capacidades
+                    self._caps = None
                     self._connected = False
                     self._error(str(payload))
                     if not self._was_down:
@@ -506,6 +643,44 @@ class SerialUsbAdapter(DeviceAdapter):
             except Exception:  # pragma: no cover — un fallo de ingesta no debe matar la lectura
                 log.exception("adaptador serial")
 
+    async def _on_json(self, obj: dict[str, Any]) -> None:
+        assert self.sink is not None
+        t = obj.get("t")
+        if t == "tel":
+            data = sp.tel_to_telemetry(obj, self.device_id)
+            if self._proto_boot is not None and data["sesion_arranque"] != self._proto_boot:
+                self._stats["resets"] += 1  # otro `boot`: la placa se reinició
+                self._caps = None  # se renegocia
+                self._caps_asked_at = None
+                self._pending.clear()
+            self._proto_boot = data["sesion_arranque"]
+            self._proto_seen_at = self._clock()
+            self._modes = {
+                "modo_bomba": data.get("modo_bomba"),
+                "modo_iluminacion": data.get("modo_iluminacion"),
+            }
+            if self._was_down:
+                self._was_down = False
+                self._counters["reconnects"] += 1
+            self._connected = True
+            self._last_frame_at = self._clock()
+            self._touch()
+            await self.sink.on_telemetry(data)
+        elif t == "hello":
+            self._proto_seen_at = self._proto_seen_at or self._clock()
+        elif t == "caps":
+            self._caps = sp.parse_caps(obj)
+        elif t == "ack":
+            ack = sp.ack_to_domain(obj)
+            self._stats["acks"] += 1
+            if ack is not None:
+                self._pending.pop(ack.command_id, None)
+                await self.sink.on_ack(ack)
+        elif t == "nack":
+            self._stats["nacks"] += 1
+            self._error(f"nack del firmware: {obj.get('why')}")
+        # otros tipos (futuras versiones menores) se ignoran
+
     def _on_device_reset(self) -> None:
         self._synthetic_session = f"adp-{uuid4().hex[:10]}"
         self._synthetic_seq = 0
@@ -513,6 +688,11 @@ class SerialUsbAdapter(DeviceAdapter):
 
     async def _on_frame(self, frame: ParsedFrame) -> None:
         assert self.sink is not None
+        if (
+            self.protocol_active
+        ):  # el firmware ya envía `tel` JSON con identidad real: el bloque de texto es redundante
+            self._stats["text_frames_ignored"] += 1
+            return
         if self._was_down:
             self._was_down = False
             self._counters["reconnects"] += 1
@@ -528,7 +708,7 @@ class SerialUsbAdapter(DeviceAdapter):
     def health(self) -> AdapterHealth:
         h = super().health()
         now = self._clock()
-        h.read_only = True
+        h.read_only = self.read_only
         h.details = {
             "transport": "USB_SERIAL",
             "port": self.s.serial_port,
@@ -547,8 +727,23 @@ class SerialUsbAdapter(DeviceAdapter):
             else round(now - self._last_frame_at, 1),
             "backoff_s": self._backoff_s,
             "session_synthetic": self._synthetic_session,
-            "identity": "sintetizada por el adaptador (el firmware no informa sesión ni secuencia)",
+            "identity": "real: `boot`/`seq` del firmware"
+            if self.protocol_active
+            else "sintetizada por el adaptador (el firmware no informa sesión ni secuencia)",
             "device_clock": "ausente: fecha de medición NULL, rige la hora de recepción",
+            "protocol": {
+                "active": self.protocol_active,
+                "version": sp.PROTOCOL_VERSION if self._proto_seen_at is not None else None,
+                "commands_enabled": self.s.serial_commands_enabled,
+                "capabilities": self._caps.public() if self._caps else None,
+                "modes": dict(self._modes),
+                "commands_sent": self._sent["cmd"],
+                "heartbeats_sent": self._sent["hb"],
+                "acks_received": self._stats["acks"],
+                "nacks_received": self._stats["nacks"],
+                "text_frames_ignored": self._stats["text_frames_ignored"],
+                "pending_commands": len(self._pending),
+            },
         }
         if self._state == "running" and not self._connected and self._last_error:
             h.state = "error"

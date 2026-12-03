@@ -20,7 +20,7 @@
 
 ## Transporte
 
-JSON de una línea (NDJSON) UTF-8, terminado en `\n`, ≤ 480 bytes por línea, 115200 baudios 8N1, por el USB existente
+JSON de una línea (NDJSON) UTF-8, terminado en `\n`, ≤ 512 bytes por línea (`tel` ≈ 470 B; las órdenes de la aplicación < 200 B), 115200 baudios 8N1, por el USB existente
 (UART0). Entrada del firmware: búfer de línea de 256 B; si se desborda descarta hasta `\n` y responde `nack` `LINEA_LARGA`.
 **CRC opcional:** campo `crc` = CRC-32 (IEEE 802.3, polinomio 0xEDB88320, inicial 0xFFFFFFFF, XOR final) en 8 hex
 minúsculas, calculado sobre la línea JSON **sin** el campo `crc` (ver «Cálculo del CRC»). Si está y no coincide →
