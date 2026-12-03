@@ -20,6 +20,8 @@ const ConfigurationPage = lazy(() => import('@/features/configuration/Configurat
 const HistoryPage = lazy(() => import('@/features/history/HistoryPage'))
 const AlertsPage = lazy(() => import('@/features/alerts/AlertsPage'))
 const DevicesPage = lazy(() => import('@/features/devices/DevicesPage'))
+const TwinPage = lazy(() => import('@/features/twin/TwinPage'))
+const IntelligencePage = lazy(() => import('@/features/intelligence/IntelligencePage'))
 
 const PageFallback = () => (
   <div className="space-y-4" aria-busy="true" aria-label="Cargando página">
@@ -37,6 +39,8 @@ export const routes = [
     element: <AppLayout />,
     children: [
       { index: true, element: <DashboardPage /> },
+      { path: 'gemelo', element: lazyEl(<TwinPage />) },
+      { path: 'inteligencia', element: lazyEl(<IntelligencePage />) },
       { path: 'monitoreo', element: lazyEl(<MonitoringPage />) },
       { path: 'control', element: lazyEl(<ControlPage />) },
       { path: 'configuracion', element: lazyEl(<ConfigurationPage />) },

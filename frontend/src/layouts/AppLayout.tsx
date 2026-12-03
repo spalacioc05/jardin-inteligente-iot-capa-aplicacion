@@ -1,5 +1,5 @@
 import {
-  Activity, Bell, ChartLine, Cpu, LayoutDashboard, LogOut, Menu, Moon, Power, Settings2, Sun, X,
+  type LucideIcon, Activity, Bell, Boxes, ChartLine, Cpu, LayoutDashboard, LogOut, Menu, Moon, Power, Settings2, Sparkles, Sun, X,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
@@ -19,35 +19,53 @@ import { service } from '@/services'
 import { useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle } from 'lucide-react'
 
-const NAV = [
-  { to: '/', label: 'Resumen', icon: LayoutDashboard, end: true },
-  { to: '/monitoreo', label: 'Monitorización', icon: Activity },
-  { to: '/control', label: 'Control manual', icon: Power },
-  { to: '/configuracion', label: 'Configuración', icon: Settings2 },
-  { to: '/historico', label: 'Históricos', icon: ChartLine },
-  { to: '/alertas', label: 'Alertas y eventos', icon: Bell },
-  { to: '/dispositivos', label: 'Dispositivos', icon: Cpu },
+interface NavItem { to: string; label: string; icon: LucideIcon; end?: boolean }
+const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
+  { title: 'Operación', items: [
+    { to: '/', label: 'Resumen', icon: LayoutDashboard, end: true },
+    { to: '/gemelo', label: 'Gemelo digital', icon: Boxes },
+    { to: '/monitoreo', label: 'Monitorización', icon: Activity },
+    { to: '/control', label: 'Control manual', icon: Power },
+    { to: '/configuracion', label: 'Configuración', icon: Settings2 },
+  ] },
+  { title: 'Inteligencia', items: [
+    { to: '/inteligencia', label: 'Centro de inteligencia', icon: Sparkles },
+    { to: '/historico', label: 'Históricos', icon: ChartLine },
+  ] },
+  { title: 'Gestión', items: [
+    { to: '/alertas', label: 'Alertas y eventos', icon: Bell },
+    { to: '/dispositivos', label: 'Dispositivos', icon: Cpu },
+  ] },
 ]
+const NAV: NavItem[] = NAV_GROUPS.flatMap((g) => g.items)
 
 function NavList({ onNavigate }: { onNavigate?: () => void }) {
   return (
-    <nav aria-label="Navegación principal" className="flex flex-col gap-1">
-      {NAV.map(({ to, label, icon: Icon, end }) => (
-        <NavLink
-          key={to}
-          to={to}
-          end={end}
-          onClick={onNavigate}
-          className={({ isActive }) =>
-            cn(
-              'group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-sidebar-ink/75 transition-colors hover:bg-white/10 hover:text-white',
-              isActive && 'bg-white/14 text-white shadow-[inset_3px_0_0_var(--jd-green-500)]',
+    <nav aria-label="Navegación principal" className="flex flex-col gap-4">
+      {NAV_GROUPS.map((g) => (
+        <div key={g.title} role="group" aria-label={g.title} className="flex flex-col gap-1">
+          <p className="px-3 pb-0.5 text-[11px] font-semibold uppercase tracking-wider text-sidebar-ink/45">{g.title}</p>
+          {g.items.map((item) => {
+            const Icon = item.icon
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                onClick={onNavigate}
+                className={({ isActive }) =>
+                  cn(
+                    'group flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-sidebar-ink/75 transition-colors hover:bg-white/10 hover:text-white',
+                    isActive && 'bg-white/14 text-white shadow-[inset_3px_0_0_var(--jd-green-500)]',
+                  )
+                }
+              >
+                <Icon className="size-[18px] shrink-0" aria-hidden />
+                {item.label}
+              </NavLink>
             )
-          }
-        >
-          <Icon className="size-[18px] shrink-0" aria-hidden />
-          {label}
-        </NavLink>
+          })}
+        </div>
       ))}
     </nav>
   )

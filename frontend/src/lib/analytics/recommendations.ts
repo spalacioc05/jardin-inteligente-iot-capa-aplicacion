@@ -95,6 +95,13 @@ export function generateRecommendations(c: RecommendationContext): Recommendatio
         evidence: [`Pendiente: ${fmt(p.slopePerH as number, 2)} pp/h`, `Ajuste lineal R² = ${fmt(p.r2 as number, 2)} (descriptivo, no es probabilidad)`, `${p.samplesUsed} mediciones en ${Math.round(p.spanS / 60)} min`],
         action: 'Verificar el nivel del tanque para que el riego automático pueda ejecutarse.' })
     }
+    if (t.humedad_suelo < c.soilThreshold && t.modo_bomba === 'MANUAL') {
+      add({ id: 'R-SUELO-03', rule: 'R-SUELO-03', severity: 'info', kind: 'observacion',
+        title: 'Suelo bajo el umbral con la bomba en modo manual',
+        description: 'En modo manual la bomba no riega por sí sola: sólo responde a órdenes del usuario y sigue sujeta a las protecciones del firmware.',
+        evidence: [`Humedad ${fmt(t.humedad_suelo)} % < umbral ${fmt(c.soilThreshold, 0)} %`, 'Modo de bomba reportado: MANUAL'],
+        action: 'Cambiar a modo automático o solicitar un riego manual si las condiciones del tanque lo permiten.' })
+    }
     // condición de riego sostenida sin bomba: hipótesis (el firmware exige confirmaciones y reposo)
     const needs = t.humedad_suelo < c.soilThreshold && t.modo_bomba === 'AUTO' && tank === 'SEGURO' && !t.bomba && !t.bloqueo_tiempo
     if (needs) {

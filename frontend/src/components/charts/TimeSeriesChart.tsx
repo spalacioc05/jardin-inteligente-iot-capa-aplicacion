@@ -7,6 +7,8 @@ export interface ChartPoint {
   v: number | null
   min?: number | null
   max?: number | null
+  /** Proyección (línea discontinua); sólo existe en puntos futuros y en el último observado. */
+  p?: number | null
 }
 
 interface Props {
@@ -20,17 +22,26 @@ interface Props {
   label: string
   spanMs?: number
   bandLabel?: string
+  /** Segmento de extrapolación (explicable); se dibuja discontinuo y se rotula como estimación. */
+  projection?: Array<{ t: number; v: number }>
 }
 
 const tickFmt = (spanMs: number) => (t: number) =>
   new Intl.DateTimeFormat('es-CO', spanMs > 36 * 3600_000 ? { day: '2-digit', month: 'short' } : { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/Bogota' }).format(new Date(t))
 
 /** Serie temporal: línea fina de 2 px, sin leyenda (una sola serie), rejilla recesiva, cursor + tooltip. */
-export function TimeSeriesChart({ data, color, unit, digits = 1, height = 240, domain, threshold, label, spanMs, bandLabel = 'mín–máx' }: Props) {
+export function TimeSeriesChart({ data, color, unit, digits = 1, height = 240, domain, threshold, label, spanMs, bandLabel = 'mín–máx', projection }: Props) {
   const gid = useId().replace(/:/g, '')
   const span = spanMs ?? (data.length > 1 ? data[data.length - 1]!.t - data[0]!.t : 3600_000)
   const hasBand = data.some((d) => d.min != null && d.max != null)
-  const rows = useMemo(() => data.map((d) => ({ ...d, band: d.min != null && d.max != null ? [d.min, d.max] : null })), [data])
+  const rows = useMemo(() => {
+    const base = data.map((d) => ({ ...d, band: d.min != null && d.max != null ? [d.min, d.max] : null }))
+    if (!projection?.length || !base.length) return base
+    const last = base[base.length - 1]
+    const first = projection[0]
+    if (last && first) last.p = first.v
+    return [...base, ...projection.slice(1).map((q) => ({ t: q.t, v: null, p: q.v, band: null }))]
+  }, [data, projection])
   const dom = useMemo<[number | 'auto', number | 'auto']>(() => {
     if (domain) return domain
     return [
@@ -62,7 +73,7 @@ export function TimeSeriesChart({ data, color, unit, digits = 1, height = 240, d
                   <p className="text-ink-2">{new Intl.DateTimeFormat('es-CO', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, timeZone: 'America/Bogota' }).format(new Date(p.t))}</p>
                   <p className="mt-0.5 flex items-center gap-1.5 text-sm font-semibold text-ink">
                     <span className="inline-block h-0.5 w-3 rounded" style={{ background: color }} />
-                    {p.v === null ? 'N/D' : `${fmtNumber(p.v, digits)} ${unit}`}
+                    {p.v === null ? (p.p != null ? `≈ ${fmtNumber(p.p, digits)} ${unit} (estimación)` : 'N/D') : `${fmtNumber(p.v, digits)} ${unit}`}
                   </p>
                   {p.min != null && p.max != null && <p className="text-ink-2">{bandLabel}: {fmtNumber(p.min, digits)} – {fmtNumber(p.max, digits)} {unit}</p>}
                 </div>
@@ -75,6 +86,7 @@ export function TimeSeriesChart({ data, color, unit, digits = 1, height = 240, d
             <ReferenceLine y={threshold.value} stroke="var(--jd-warn)" strokeDasharray="5 4" strokeWidth={1.5}
               label={{ value: threshold.label, position: 'insideTopRight', fill: 'var(--jd-warn)', fontSize: 11 }} />
           )}
+          {projection?.length ? <Line dataKey="p" stroke={color} strokeWidth={2} strokeDasharray="6 5" dot={false} activeDot={false} isAnimationActive={false} connectNulls /> : null}
           <Line dataKey="v" stroke={color} strokeWidth={2} dot={false} activeDot={{ r: 4, stroke: 'var(--jd-surface)', strokeWidth: 2 }} isAnimationActive={false} connectNulls={false} />
         </ComposedChart>
       </ResponsiveContainer>

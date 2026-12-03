@@ -79,3 +79,13 @@ export const useQualitySummary = (id: string | undefined) =>
     enabled: !!id && service.capabilities.quality,
     refetchInterval: 30_000,
   })
+
+/** Telemetría reciente acotada (máx. 500 filas) para la analítica: misma consulta en modo local y cloud. */
+export const useRecentTelemetry = (id: string | undefined, hours = 2) =>
+  useQuery({
+    queryKey: ['telemetry-recent', id, hours],
+    queryFn: () => service.getTelemetryPage(id!, { from: new Date(Date.now() - hours * 3600_000).toISOString(), page: 1, pageSize: 500 }),
+    enabled: !!id,
+    refetchInterval: 30_000,
+    staleTime: 15_000,
+  })

@@ -73,6 +73,13 @@ describe('recomendaciones', () => {
     expect(ids(ctx({ telemetry: telemetry({ ...tel, modo_bomba: 'MANUAL' }), samples }))).not.toContain('R-SUELO-02')
   })
 
+  it('suelo bajo el umbral en modo manual: observación informativa, no hipótesis ni R-SUELO-02', () => {
+    const tel = telemetry({ humedad_suelo: 20, distancia_tanque_cm: 2.8, modo_bomba: 'MANUAL' })
+    expect(ids(ctx({ telemetry: tel }))).toEqual(['R-SUELO-03'])
+    expect(ids(ctx({ telemetry: telemetry({ ...tel, humedad_suelo: 50 }) }))).toEqual([])
+    expect(ids(ctx({ telemetry: telemetry({ ...tel, modo_bomba: 'AUTO' }) }))).not.toContain('R-SUELO-03')
+  })
+
   it('ciclos: sin aumento observable es hipótesis; aumento ≥ 5 pp es observación favorable; incompletos se ignoran', () => {
     const flat = generateRecommendations(ctx({ cycles: [cycle({ soilDeltaPp: 0.4 })] })).find((r) => r.id === 'R-RIEGO-01')
     expect(flat?.kind).toBe('hipotesis')
