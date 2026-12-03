@@ -50,7 +50,7 @@ export function CameraController({ command, onUserMove }: { command: CameraComma
     const g = goal.current
     if (!g || !c) return
     const k = reduce ? 200 : 5.2
-    const d = Math.min(dt, 0.05)
+    const d = Math.min(dt, 0.25)
     camera.position.set(MathUtils.damp(camera.position.x, g.pos.x, k, d), MathUtils.damp(camera.position.y, g.pos.y, k, d), MathUtils.damp(camera.position.z, g.pos.z, k, d))
     c.target.set(MathUtils.damp(c.target.x, g.target.x, k, d), MathUtils.damp(c.target.y, g.target.y, k, d), MathUtils.damp(c.target.z, g.target.z, k, d))
     c.update()

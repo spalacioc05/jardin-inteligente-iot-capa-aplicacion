@@ -11,7 +11,7 @@ export function ExplodedView({ exploded, ghost }: { exploded: boolean; ghost: bo
   useEffect(() => { invalidate() }, [exploded, ghost, invalidate])
   const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
   useFrame((s, dt) => {
-    const d = Math.min(dt, 0.05)
+    const d = Math.min(dt, 0.25)
     const lam = reduce ? 200 : 4.5
     const e = MathUtils.damp(explodeRef.current, exploded ? 1 : 0, lam, d)
     const g = MathUtils.damp(ghostRef.current, ghost ? 1 : 0, lam * 1.1, d)
