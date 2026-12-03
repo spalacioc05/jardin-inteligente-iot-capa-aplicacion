@@ -104,6 +104,7 @@ class AuditAction(StrEnum):
     SIMULATOR_FAULT = "simulator.fault"
     MAINTENANCE_CREATE = "maintenance.create"
     MAINTENANCE_VOID = "maintenance.void"
+    PLANT_ASSIGN = "plant.assign"
 
 
 class MaintenanceType(StrEnum):
@@ -116,6 +117,54 @@ class MaintenanceType(StrEnum):
     RECARGA_TANQUE = "RECARGA_TANQUE"
     CABLEADO = "CABLEADO"
     OTRO = "OTRO"
+
+
+class PlantGroup(StrEnum):
+    """Grupo de planta (catálogo `tbl_grupo_planta`, migración 11 de Supabase)."""
+
+    SUCULENTA_ROSETA = "suculenta_roseta"
+    SUCULENTA_HOJA_GRUESA = "suculenta_hoja_gruesa"
+    RASTRERA = "rastrera"
+    INTERIOR = "interior"
+    OTRA = "otra"
+
+
+class DifficultyLevel(StrEnum):
+    """Dificultad de cultivo (catálogo `tbl_nivel_dificultad`)."""
+
+    FACIL = "facil"
+    MEDIA = "media"
+    DIFICIL = "dificil"
+
+
+class BotanicalSource(StrEnum):
+    """Fuente de datos botánicos (catálogo `tbl_fuente_datos_botanicos`)."""
+
+    GBIF = "gbif"
+    WIKIPEDIA_ES = "wikipedia_es"
+    WIKIPEDIA_EN = "wikipedia_en"
+    ASPCA = "aspca"
+    WIKIMEDIA_COMMONS = "wikimedia_commons"
+    PERENUAL = "perenual"
+    CURADO_PROYECTO = "curado_proyecto"
+    MANUAL_USUARIO = "manual_usuario"
+
+
+class ImageLicense(StrEnum):
+    """Familia de licencia reutilizable de una imagen (catálogo `tbl_licencia_imagen`)."""
+
+    CC0 = "CC0"
+    CC_BY = "CC_BY"
+    CC_BY_SA = "CC_BY_SA"
+    DOMINIO_PUBLICO = "DOMINIO_PUBLICO"
+
+
+class IdentificationState(StrEnum):
+    """Certeza de la identificación de la planta física (catálogo `tbl_estado_identificacion`)."""
+
+    CONFIRMADA = "CONFIRMADA"
+    TENTATIVA = "TENTATIVA"
+    NO_CONFIRMADA = "NO_CONFIRMADA"
 
 
 # piezas que no son sensor ni actuador pero sí se pueden mantener
@@ -269,6 +318,7 @@ CATALOG_IDS: dict[str, dict[str, int]] = {
         AuditAction.SIMULATOR_FAULT: 6,
         AuditAction.MAINTENANCE_CREATE: 7,
         AuditAction.MAINTENANCE_VOID: 8,
+        AuditAction.PLANT_ASSIGN: 9,
     },
     "tbl_tipo_mantenimiento": {
         MaintenanceType.CALIBRACION: 1,
@@ -278,6 +328,39 @@ CATALOG_IDS: dict[str, dict[str, int]] = {
         MaintenanceType.RECARGA_TANQUE: 5,
         MaintenanceType.CABLEADO: 6,
         MaintenanceType.OTRO: 7,
+    },
+    "tbl_grupo_planta": {
+        PlantGroup.SUCULENTA_ROSETA: 1,
+        PlantGroup.SUCULENTA_HOJA_GRUESA: 2,
+        PlantGroup.RASTRERA: 3,
+        PlantGroup.INTERIOR: 4,
+        PlantGroup.OTRA: 5,
+    },
+    "tbl_nivel_dificultad": {
+        DifficultyLevel.FACIL: 1,
+        DifficultyLevel.MEDIA: 2,
+        DifficultyLevel.DIFICIL: 3,
+    },
+    "tbl_fuente_datos_botanicos": {
+        BotanicalSource.GBIF: 1,
+        BotanicalSource.WIKIPEDIA_ES: 2,
+        BotanicalSource.WIKIPEDIA_EN: 3,
+        BotanicalSource.ASPCA: 4,
+        BotanicalSource.WIKIMEDIA_COMMONS: 5,
+        BotanicalSource.PERENUAL: 6,
+        BotanicalSource.CURADO_PROYECTO: 7,
+        BotanicalSource.MANUAL_USUARIO: 8,
+    },
+    "tbl_licencia_imagen": {
+        ImageLicense.CC0: 1,
+        ImageLicense.CC_BY: 2,
+        ImageLicense.CC_BY_SA: 3,
+        ImageLicense.DOMINIO_PUBLICO: 4,
+    },
+    "tbl_estado_identificacion": {
+        IdentificationState.CONFIRMADA: 1,
+        IdentificationState.TENTATIVA: 2,
+        IdentificationState.NO_CONFIRMADA: 3,
     },
 }
 

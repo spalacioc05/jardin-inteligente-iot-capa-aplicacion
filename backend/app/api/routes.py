@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Header, Query, Response
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
 
 from app.api.deps import ADMIN, ANY, CONTROL, get_container
 from app.api.errors import ApiError
@@ -18,6 +18,7 @@ from app.api.schemas import (
     MaintenanceCreate,
     MaintenanceVoid,
     Page,
+    PlantAssign,
     PrincipalResponse,
     ScenarioRequest,
     SeriesResponse,
@@ -27,8 +28,10 @@ from app.application.analytics import MAX_SERIES_POINTS, TooManyBuckets
 from app.application.command_service import CommandBlocked, DeviceNotAvailable
 from app.application.config_service import VersionConflict
 from app.application.maintenance_service import MaintenanceError
+from app.application.plant_service import PlantError
 from app.application.ports import Principal
 from app.container import Container
+from app.domain import plants as plant_catalog
 from app.domain.models import (
     AdapterKind,
     Command,
@@ -565,3 +568,83 @@ async def void_maintenance(
         return await c.maintenance.void(maintenance_id, p, body.reason)
     except MaintenanceError as exc:
         raise ApiError(exc.status, exc.code, str(exc)) from exc
+
+
+# --------------------------------------------------------------------------- «Mi planta»
+@router.get("/plants", tags=["plantas"])
+async def list_plants(
+    _: Annotated[Principal, Depends(ANY)],
+    q: Annotated[str | None, Query(max_length=80)] = None,
+    group: Annotated[str | None, Query(max_length=40)] = None,
+) -> dict[str, Any]:
+    """Catálogo botánico curado (cargado del repositorio, sin red). Filtra por texto y grupo."""
+    catalog = plant_catalog.load_catalog()
+    items = plant_catalog.search(q, group)
+    return {
+        "version": catalog["version"],
+        "aviso": catalog["aviso"],
+        "items": items,
+        "total": len(items),
+    }
+
+
+@router.get("/plants/{species_id}", tags=["plantas"])
+async def get_plant(species_id: str, _: Annotated[Principal, Depends(ANY)]) -> dict[str, Any]:
+    species = plant_catalog.species_by_id(species_id)
+    if species is None:
+        raise ApiError(404, "NOT_FOUND", "Especie no encontrada en el catálogo.")
+    return species
+
+
+@router.get("/plants/{species_id}/image", tags=["plantas"])
+async def plant_image(
+    species_id: str, size: Annotated[str, Query(pattern="^(full|thumb)$")] = "full"
+) -> FileResponse:
+    """Imagen local optimizada (Wikimedia Commons con licencia reutilizable; la atribución va en el catálogo)."""
+    path = plant_catalog.image_file(species_id, size)
+    if path is None:
+        raise ApiError(404, "NOT_FOUND", "La especie no tiene imagen verificada.")
+    return FileResponse(
+        path, media_type="image/webp", headers={"cache-control": "public, max-age=86400"}
+    )
+
+
+@router.get("/devices/{device_id}/plant", tags=["plantas"])
+async def get_device_plant(
+    device_id: str, c: C, _: Annotated[Principal, Depends(ANY)]
+) -> dict[str, Any] | None:
+    """Planta vigente del dispositivo (`null` si aún no se ha asignado ninguna)."""
+    _device(c, device_id)
+    return await c.plants_repo.current(device_id)
+
+
+@router.post("/devices/{device_id}/plant", status_code=201, tags=["plantas"])
+async def assign_device_plant(
+    device_id: str, body: PlantAssign, c: C, p: Annotated[Principal, Depends(CONTROL)]
+) -> dict[str, Any]:
+    """Asigna una planta: cierra la vigente y abre otra (historial de sólo inserción). No toca el hardware."""
+    _device(c, device_id)
+    try:
+        return await c.plants.assign(
+            device_id,
+            p,
+            species_id=body.species_id,
+            state=body.identification_state,
+            custom_name=body.custom_name,
+            notes=body.notes,
+        )
+    except PlantError as exc:
+        raise ApiError(exc.status, exc.code, str(exc)) from exc
+
+
+@router.get("/devices/{device_id}/plant/history", tags=["plantas"])
+async def device_plant_history(
+    device_id: str,
+    c: C,
+    _: Annotated[Principal, Depends(ANY)],
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=200)] = 100,
+) -> dict[str, Any]:
+    _device(c, device_id)
+    items, total = await c.plants_repo.history(device_id, page_size, (page - 1) * page_size)
+    return {"items": items, "total": total, "page": page, "page_size": page_size}

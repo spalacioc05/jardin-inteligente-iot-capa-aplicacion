@@ -97,3 +97,13 @@ class MaintenanceCreate(BaseModel):
 class MaintenanceVoid(BaseModel):
     model_config = ConfigDict(extra="forbid")
     reason: str = Field(min_length=1, max_length=500)
+
+
+class PlantAssign(BaseModel):
+    """Asignación de planta: especie del catálogo (opcional) o perfil manual con nombre."""
+
+    model_config = ConfigDict(extra="forbid")
+    species_id: str | None = Field(default=None, max_length=60)
+    identification_state: str = Field(min_length=1, max_length=20)
+    custom_name: str | None = Field(default=None, max_length=80)
+    notes: str | None = Field(default=None, max_length=500)

@@ -11,11 +11,13 @@ from app.application.config_service import ConfigService
 from app.application.hub import Hub
 from app.application.ingest import IngestService
 from app.application.maintenance_service import MaintenanceService
+from app.application.plant_service import PlantService
 from app.application.ports import CompositePublisher
 from app.application.runtime import DeviceManager
 from app.domain.models import AdapterKind, DeviceInfo, utcnow
 from app.infrastructure.adapters.base import AdapterError
 from app.infrastructure.persistence.db import Database
+from app.infrastructure.persistence.plant_repository import PlantRepository
 from app.infrastructure.persistence.repository import Repository
 from app.settings import Settings
 
@@ -49,6 +51,8 @@ class Container:
         self.manager.commands = self.commands
         self.analytics = AnalyticsService(self.repo)
         self.maintenance = MaintenanceService(self.repo)
+        self.plants_repo = PlantRepository(self.db)
+        self.plants = PlantService(self.plants_repo)
         self.command_limiter = RateLimiter(settings.command_rate_limit_per_min)
         self.config_limiter = RateLimiter(settings.config_rate_limit_per_min)
         self.sync = None

@@ -1,0 +1,575 @@
+{
+  "esquema": 1,
+  "descripcion": "Entrada curada del catálogo botánico «Mi planta». El script importar_catalogo_plantas.py la combina con GBIF y Wikimedia Commons para generar backend/app/domain/plants_catalog.json. Los textos de descripción, riego, luz y recomendaciones son redacción propia del proyecto (orientativa, no es asesoría agronómica); la identidad (nombre aceptado, sinónimos, familia) se verifica contra GBIF y la toxicidad sólo se declara cuando una fuente consultada la afirma.",
+  "licencia_texto": "Redacción original del proyecto Jardín IoT (UdeA); uso libre citando el proyecto. Los hechos (nombres, familia, toxicidad) provienen de las fuentes indicadas en cada especie.",
+  "especies": [
+    {
+      "id_db": 1,
+      "id": "callisia_navicularis",
+      "nombre_cientifico": "Callisia navicularis",
+      "nombres_comunes": [
+        {
+          "texto": "Planta cadena",
+          "fuente": "gbif"
+        }
+      ],
+      "nombres_en": [
+        "chain plant"
+      ],
+      "grupo": "rastrera",
+      "dificultad": "facil",
+      "identificacion_sugerida": {
+        "estado": "TENTATIVA",
+        "nota": "Identificación TENTATIVA de la planta física del prototipo, pendiente de confirmación: se propone por sus tallos rastreros con hojas pequeñas, carnosas y curvadas (en forma de barquito), verdes con tonos morados. Puede confundirse con Callisia repens, Tradescantia pallida u otras Commelináceas; confirme con una persona experta o comparando flores y hojas."
+      },
+      "descripcion": "Planta rastrera pequeña de la familia de las Commelináceas, originaria de México. Forma tallos cortos y ramificados con hojas carnosas, curvadas como un barquito, de color verde que se vuelve morado con mucha luz.",
+      "riego": {
+        "texto": "Riego moderado: humedecer el sustrato y dejar que se seque en la superficie antes de volver a regar. Tolera breves sequías por sus hojas carnosas; el exceso de agua pudre los tallos.",
+        "frecuencia_orientativa": "Aproximadamente cada 5 a 10 días, según clima y tamaño de la matera."
+      },
+      "luz": {
+        "texto": "Luz brillante con algo de sol suave; con luz intensa las hojas se tornan moradas y con poca luz se alargan y se ponen más verdes."
+      },
+      "toxicidad": {
+        "texto": "Sin dato verificado en las fuentes consultadas. Por precaución, manténgala fuera del alcance de mascotas y niños y lave las manos tras podarla.",
+        "verificada": false,
+        "fuente_url": null
+      },
+      "recomendaciones": [
+        "Use una matera con orificios de drenaje y sustrato arenoso y suelto.",
+        "Pode las puntas para mantenerla compacta y propáguela con esquejes.",
+        "Observe la forma de las hojas y las flores antes de confirmar la especie."
+      ],
+      "fuentes": [
+        "gbif",
+        "wikipedia_en"
+      ],
+      "imagen": {
+        "busquedas": [
+          "Callisia navicularis",
+          "Tradescantia navicularis"
+        ],
+        "titulo": "File:Tradescantia navicularis 2017-09-26 4447.jpg"
+      }
+    },
+    {
+      "id_db": 2,
+      "id": "callisia_repens",
+      "nombre_cientifico": "Callisia repens",
+      "nombres_comunes": [
+        {
+          "texto": "Trepadora tortuga",
+          "fuente": "gbif"
+        },
+        {
+          "texto": "Cohitre enano",
+          "fuente": "gbif"
+        }
+      ],
+      "nombres_en": [
+        "turtle vine",
+        "creeping inch plant"
+      ],
+      "grupo": "rastrera",
+      "dificultad": "facil",
+      "descripcion": "Hierba rastrera o colgante de la familia de las Commelináceas, nativa de Centro y Sudamérica. Tiene tallos delgados con hojas pequeñas, ovaladas y algo carnosas, de color verde que puede teñirse de morado con luz intensa.",
+      "riego": {
+        "texto": "Riego moderado y regular: mantener el sustrato ligeramente húmedo en crecimiento, sin encharcar, y dejar secar un poco entre riegos.",
+        "frecuencia_orientativa": "Aproximadamente cada 4 a 8 días, según clima."
+      },
+      "luz": {
+        "texto": "Luz brillante indirecta; la luz fuerte intensifica el color de las hojas."
+      },
+      "toxicidad": {
+        "texto": "Sin dato verificado en las fuentes consultadas. Por precaución, manténgala fuera del alcance de mascotas y niños.",
+        "verificada": false,
+        "fuente_url": null
+      },
+      "recomendaciones": [
+        "Pinzar las puntas favorece un crecimiento denso.",
+        "Enraíza con facilidad con esquejes en agua o sustrato húmedo.",
+        "Evite el sol directo de mediodía sin aclimatarla."
+      ],
+      "fuentes": [
+        "gbif",
+        "wikipedia_en"
+      ],
+      "imagen": {
+        "busquedas": [
+          "Callisia repens"
+        ],
+        "titulo": "File:Callisia repens starr.jpg"
+      }
+    },
+    {
+      "id_db": 3,
+      "id": "echeveria_elegans",
+      "nombre_cientifico": "Echeveria elegans",
+      "nombres_comunes": [
+        {
+          "texto": "Echeveria",
+          "fuente": "curado_proyecto"
+        }
+      ],
+      "nombres_en": [
+        "Mexican snowball",
+        "Mexican gem"
+      ],
+      "grupo": "suculenta_roseta",
+      "dificultad": "facil",
+      "descripcion": "Suculenta en roseta compacta de la familia de las Crasuláceas, nativa de zonas semiáridas de México. Sus hojas carnosas, azul verdosas y cubiertas de una capa cerosa blanquecina (farina), forman una roseta de unos pocos centímetros.",
+      "riego": {
+        "texto": "Riego escaso: regar el sustrato por completo y esperar a que se seque del todo antes del siguiente riego. Evite mojar el centro de la roseta.",
+        "frecuencia_orientativa": "Aproximadamente cada 10 a 15 días; menos en épocas frías o húmedas."
+      },
+      "luz": {
+        "texto": "Mucha luz: sol directo suave o luz muy brillante. Con poca luz se alarga (se «etiola») y pierde la forma de roseta."
+      },
+      "toxicidad": {
+        "texto": "Sin dato verificado en las fuentes consultadas.",
+        "verificada": false,
+        "fuente_url": null
+      },
+      "recomendaciones": [
+        "Sustrato muy drenante (mezcla para cactus con arena o perlita).",
+        "No deje agua acumulada en el plato ni en la roseta.",
+        "Retire las hojas secas de la base para evitar hongos."
+      ],
+      "fuentes": [
+        "gbif",
+        "wikipedia_es",
+        "wikipedia_en"
+      ],
+      "imagen": {
+        "busquedas": [
+          "Echeveria elegans"
+        ],
+        "titulo": "File:Echeveria elegans Edinburg botanical garden 03.jpg"
+      }
+    },
+    {
+      "id_db": 4,
+      "id": "haworthiopsis_attenuata",
+      "nombre_cientifico": "Haworthiopsis attenuata",
+      "nombres_comunes": [
+        {
+          "texto": "Haworthia",
+          "fuente": "wikipedia_es"
+        },
+        {
+          "texto": "Haworthia cebra",
+          "fuente": "curado_proyecto"
+        }
+      ],
+      "nombres_en": [
+        "zebra haworthia"
+      ],
+      "grupo": "suculenta_roseta",
+      "dificultad": "facil",
+      "descripcion": "Suculenta pequeña en roseta de la familia de las Asfodeláceas, originaria de Sudáfrica, muy cultivada como planta de interior. Sus hojas puntiagudas, verde oscuro, llevan franjas de pequeños tubérculos blancos, como las de una cebra.",
+      "riego": {
+        "texto": "Riego escaso y uniforme: regar a fondo y dejar secar el sustrato entre riegos. Es resistente a la sequía; el exceso de agua es su principal riesgo.",
+        "frecuencia_orientativa": "Aproximadamente cada 10 a 15 días; menos en épocas frías."
+      },
+      "luz": {
+        "texto": "Luz brillante indirecta. El sol directo intenso puede amarillear o blanquear las hojas."
+      },
+      "toxicidad": {
+        "texto": "La ASPCA indica que el género Haworthia (listado como «Haworthia fasciata» y «Haworthia species») no es tóxico para perros ni gatos.",
+        "verificada": true,
+        "fuente_url": "https://www.aspca.org/pet-care/animal-poison-control/toxic-and-non-toxic-plants/zebra-haworthia"
+      },
+      "recomendaciones": [
+        "Sustrato muy drenante y matera con orificios.",
+        "Tolera interiores luminosos; gire la matera de vez en cuando.",
+        "Sepárele los hijuelos para propagarla."
+      ],
+      "fuentes": [
+        "gbif",
+        "wikipedia_es",
+        "wikipedia_en",
+        "aspca"
+      ],
+      "imagen": {
+        "busquedas": [
+          "Haworthiopsis attenuata",
+          "Haworthia attenuata"
+        ],
+        "titulo": "File:Haworthiopsis attenuata in pot.jpg"
+      }
+    },
+    {
+      "id_db": 5,
+      "id": "crassula_ovata",
+      "nombre_cientifico": "Crassula ovata",
+      "nombres_comunes": [
+        {
+          "texto": "Árbol de jade",
+          "fuente": "wikipedia_es"
+        }
+      ],
+      "nombres_en": [
+        "jade plant"
+      ],
+      "grupo": "suculenta_hoja_gruesa",
+      "dificultad": "facil",
+      "descripcion": "Suculenta arbustiva de la familia de las Crasuláceas, originaria de Sudáfrica y Mozambique. Tiene tallos leñosos y hojas ovaladas, gruesas y brillantes, de color verde jade, que a veces se bordean de rojo con luz intensa.",
+      "riego": {
+        "texto": "Riego escaso: regar a fondo y esperar a que el sustrato se seque por completo; necesita aún menos agua en épocas frescas. La falta prolongada de agua también la daña.",
+        "frecuencia_orientativa": "Aproximadamente cada 10 a 20 días, según clima y matera."
+      },
+      "luz": {
+        "texto": "Luz brillante con varias horas de sol suave o sombra clara; con poca luz se alarga y se debilita."
+      },
+      "toxicidad": {
+        "texto": "La ASPCA la lista (como «Crassula argentea») como tóxica para perros, gatos y caballos (vómito, depresión, incoordinación). Otras fuentes señalan que la evidencia es limitada; por precaución, manténgala fuera del alcance de mascotas.",
+        "verificada": true,
+        "fuente_url": "https://www.aspca.org/pet-care/animal-poison-control/toxic-and-non-toxic-plants/jade-plant"
+      },
+      "recomendaciones": [
+        "Matera pesada y estable: con los años el tallo y la copa son pesados.",
+        "Sustrato drenante; evite el plato con agua estancada.",
+        "Limpie el polvo de las hojas con un paño húmedo."
+      ],
+      "fuentes": [
+        "gbif",
+        "wikipedia_es",
+        "wikipedia_en",
+        "aspca"
+      ],
+      "imagen": {
+        "busquedas": [
+          "Crassula ovata"
+        ],
+        "titulo": "File:Crassula ovata - Göttingen.jpg"
+      }
+    },
+    {
+      "id_db": 6,
+      "id": "crassula_pellucida",
+      "nombre_cientifico": "Crassula pellucida",
+      "nombres_comunes": [],
+      "nombres_en": [],
+      "grupo": "rastrera",
+      "dificultad": "facil",
+      "descripcion": "Suculenta pequeña de la familia de las Crasuláceas, nativa del sur de África, de tallos delgados que se extienden o cuelgan y hojas pequeñas, opuestas, verdes con matices rojizos o morados según la luz. Es muy variable y se cultiva en varias formas.",
+      "riego": {
+        "texto": "Riego escaso a moderado: dejar secar el sustrato entre riegos, sin encharcar.",
+        "frecuencia_orientativa": "Aproximadamente cada 7 a 12 días, según clima."
+      },
+      "luz": {
+        "texto": "Luz brillante; tolera algo de sombra. Con más luz las hojas se tiñen de rojizo."
+      },
+      "toxicidad": {
+        "texto": "Sin dato verificado en las fuentes consultadas.",
+        "verificada": false,
+        "fuente_url": null
+      },
+      "recomendaciones": [
+        "Se cultiva como colgante o rastrera de tallos delgados con hojas pequeñas; las formas con tonos rojizos aparecen con luz intensa.",
+        "Sustrato drenante y poca agua en épocas frescas."
+      ],
+      "fuentes": [
+        "gbif",
+        "wikipedia_en"
+      ],
+      "imagen": {
+        "busquedas": [
+          "Crassula pellucida"
+        ],
+        "titulo": "File:Crassula pellucida marginalis Variegata (6191711725).jpg"
+      }
+    },
+    {
+      "id_db": 7,
+      "id": "peperomia_obtusifolia",
+      "nombre_cientifico": "Peperomia obtusifolia",
+      "nombres_comunes": [
+        {
+          "texto": "Peperomia",
+          "fuente": "wikipedia_es"
+        }
+      ],
+      "nombres_en": [
+        "baby rubberplant",
+        "pepper face"
+      ],
+      "grupo": "interior",
+      "dificultad": "facil",
+      "descripcion": "Planta de interior de la familia de las Piperáceas, originaria de América tropical. Tiene hojas gruesas, brillantes y de punta redondeada sobre tallos cortos, y es de porte compacto.",
+      "riego": {
+        "texto": "Riego moderado a escaso: dejar secar la parte superior del sustrato entre riegos; las hojas gruesas almacenan agua y no tolera el encharcamiento.",
+        "frecuencia_orientativa": "Aproximadamente cada 7 a 10 días, según clima."
+      },
+      "luz": {
+        "texto": "Luz brillante indirecta; la luz solar directa decolora las hojas."
+      },
+      "toxicidad": {
+        "texto": "La ASPCA indica que Peperomia obtusifolia no es tóxica para perros ni gatos.",
+        "verificada": true,
+        "fuente_url": "https://www.aspca.org/pet-care/animal-poison-control/toxic-and-non-toxic-plants/baby-rubber-plant"
+      },
+      "recomendaciones": [
+        "Prefiere temperaturas templadas y sin corrientes frías.",
+        "Sustrato suelto y aireado.",
+        "Se propaga con esquejes de hoja o de tallo."
+      ],
+      "fuentes": [
+        "gbif",
+        "wikipedia_es",
+        "wikipedia_en",
+        "aspca"
+      ],
+      "imagen": {
+        "busquedas": [
+          "Peperomia obtusifolia"
+        ],
+        "titulo": "File:Peperomia obtusifolia, Conservatorio botánico, Fort Wayne, Indiana, Estados Unidos, 2012-11-12, DD 01.jpg"
+      }
+    },
+    {
+      "id_db": 8,
+      "id": "pilea_peperomioides",
+      "nombre_cientifico": "Pilea peperomioides",
+      "nombres_comunes": [
+        {
+          "texto": "Planta china del dinero",
+          "fuente": "wikipedia_es"
+        },
+        {
+          "texto": "Planta OVNI",
+          "fuente": "wikipedia_es"
+        },
+        {
+          "texto": "Planta misionera",
+          "fuente": "wikipedia_es"
+        }
+      ],
+      "nombres_en": [
+        "Chinese money plant",
+        "UFO plant"
+      ],
+      "grupo": "interior",
+      "dificultad": "facil",
+      "descripcion": "Planta de interior de la familia de las Urticáceas, nativa del sur de China. Se reconoce por sus hojas redondas, peltadas (con el peciolo en el centro), verde oscuro, sobre peciolos largos.",
+      "riego": {
+        "texto": "Riego moderado: regar cuando la superficie del sustrato esté seca; evite el exceso de agua.",
+        "frecuencia_orientativa": "Aproximadamente cada 7 a 10 días, según clima."
+      },
+      "luz": {
+        "texto": "Luz brillante indirecta; gírela periódicamente para que crezca pareja. El sol directo quema las hojas."
+      },
+      "toxicidad": {
+        "texto": "Sin dato verificado en las fuentes consultadas.",
+        "verificada": false,
+        "fuente_url": null
+      },
+      "recomendaciones": [
+        "Separe los hijuelos de la base para propagarla.",
+        "Evite temperaturas frías y corrientes de aire.",
+        "Limpie el polvo de las hojas con un paño suave."
+      ],
+      "fuentes": [
+        "gbif",
+        "wikipedia_es",
+        "wikipedia_en"
+      ],
+      "imagen": {
+        "busquedas": [
+          "Pilea peperomioides"
+        ],
+        "titulo": "File:Pilea peperomioides - Ботаничка градина Скопје (2).jpg"
+      }
+    },
+    {
+      "id_db": 9,
+      "id": "fittonia_albivenis",
+      "nombre_cientifico": "Fittonia albivenis",
+      "nombres_comunes": [
+        {
+          "texto": "Fitonia",
+          "fuente": "curado_proyecto"
+        }
+      ],
+      "nombres_en": [
+        "nerve plant",
+        "mosaic plant"
+      ],
+      "grupo": "rastrera",
+      "dificultad": "media",
+      "descripcion": "Hierba baja y rastrera de la familia de las Acantáceas, nativa de selvas de Colombia, Perú, Bolivia, Ecuador y norte de Brasil. Sus hojas verde oscuro tienen nervaduras muy marcadas, blancas, rosadas o rojas.",
+      "riego": {
+        "texto": "Riego frecuente y suave: mantener el sustrato ligeramente húmedo sin encharcar. Si se seca, las hojas se desploman, aunque suele recuperarse tras regar.",
+        "frecuencia_orientativa": "Aproximadamente cada 2 a 4 días, según clima."
+      },
+      "luz": {
+        "texto": "Luz suave o indirecta; el sol directo la quema. Prefiere ambientes húmedos."
+      },
+      "toxicidad": {
+        "texto": "La ASPCA la lista (como «Fittonia verschaffeltii») como no tóxica para perros, gatos y caballos.",
+        "verificada": true,
+        "fuente_url": "https://www.aspca.org/pet-care/animal-poison-control/toxic-and-non-toxic-plants/nerve-plant"
+      },
+      "recomendaciones": [
+        "Prefiere humedad ambiental alta y temperaturas cálidas.",
+        "Pince las puntas para mantenerla compacta.",
+        "No tolera las corrientes frías."
+      ],
+      "fuentes": [
+        "gbif",
+        "wikipedia_en",
+        "aspca"
+      ],
+      "imagen": {
+        "busquedas": [
+          "Fittonia albivenis"
+        ],
+        "titulo": "File:Fittonia albivenis Fitonia białożyłkowa 2024-02-29 Graz 01.jpg"
+      },
+      "sinonimos_extra": [
+        "Fittonia verschaffeltii"
+      ]
+    },
+    {
+      "id_db": 10,
+      "id": "sedum_rubrotinctum",
+      "nombre_cientifico": "Sedum × rubrotinctum",
+      "nombre_gbif_consulta": "Sedum rubrotinctum",
+      "nombres_comunes": [],
+      "nombres_en": [
+        "jelly bean plant",
+        "pork and beans"
+      ],
+      "grupo": "suculenta_hoja_gruesa",
+      "dificultad": "facil",
+      "justificacion": "Compacta, de hojas carnosas verdes que se tornan rojizas; se incluye por su parecido con plantas pequeñas de hojas carnosas verdes y moradas.",
+      "descripcion": "Suculenta ramificada y baja de la familia de las Crasuláceas, originaria de México. Sus hojas cortas y gruesas, parecidas a frijoles, son verdes y se vuelven rojizas o bronceadas con luz intensa o estrés.",
+      "riego": {
+        "texto": "Riego escaso: dejar secar el sustrato por completo entre riegos.",
+        "frecuencia_orientativa": "Aproximadamente cada 10 a 15 días, según clima."
+      },
+      "luz": {
+        "texto": "Luz muy brillante o sol suave; con más luz toma tonos rojizos."
+      },
+      "toxicidad": {
+        "texto": "Sin dato verificado en las fuentes consultadas.",
+        "verificada": false,
+        "fuente_url": null
+      },
+      "recomendaciones": [
+        "Las hojas se desprenden con facilidad: manipúlela con cuidado.",
+        "Las hojas caídas pueden enraizar sobre sustrato seco.",
+        "No tolera las heladas ni el suelo encharcado."
+      ],
+      "fuentes": [
+        "gbif",
+        "wikipedia_en"
+      ],
+      "imagen": {
+        "busquedas": [
+          "Sedum rubrotinctum",
+          "Sedum × rubrotinctum"
+        ],
+        "titulo": "File:Sedum rubrotinctum kz1.jpg"
+      }
+    },
+    {
+      "id_db": 11,
+      "id": "tradescantia_pallida",
+      "nombre_cientifico": "Tradescantia pallida",
+      "nombres_comunes": [
+        {
+          "texto": "Cohitre morado",
+          "fuente": "gbif"
+        },
+        {
+          "texto": "Reina púrpura",
+          "fuente": "gbif"
+        },
+        {
+          "texto": "Tradescantia púrpura",
+          "fuente": "gbif"
+        }
+      ],
+      "nombres_en": [
+        "purple heart",
+        "purple queen"
+      ],
+      "grupo": "rastrera",
+      "dificultad": "facil",
+      "justificacion": "Rastrera morada de la misma familia que Callisia; es una posible confusión frecuente con plantas rastreras verdes y moradas.",
+      "descripcion": "Hierba perenne de porte rastrero o colgante de la familia de las Commelináceas, nativa del este de México. Sus tallos y hojas alargadas son de un color púrpura intenso, sobre todo con mucha luz.",
+      "riego": {
+        "texto": "Riego moderado: dejar secar la superficie del sustrato entre riegos; tolera breves sequías.",
+        "frecuencia_orientativa": "Aproximadamente cada 5 a 8 días, según clima."
+      },
+      "luz": {
+        "texto": "Luz brillante y algo de sol; con poca luz pierde el color morado y se alarga."
+      },
+      "toxicidad": {
+        "texto": "No se encontró una ficha propia de la especie. La ASPCA lista como tóxica para perros, gatos y caballos (dermatitis) a otra especie del género, Tradescantia fluminensis; por precaución, manipúlela con cuidado y manténgala fuera del alcance de mascotas.",
+        "verificada": false,
+        "fuente_url": "https://www.aspca.org/pet-care/animal-poison-control/toxic-and-non-toxic-plants/inch-plant"
+      },
+      "recomendaciones": [
+        "Pode con frecuencia para que no se vuelva desgarbada.",
+        "Enraíza con facilidad con esquejes.",
+        "La sabia puede irritar la piel: use guantes al podar si tiene piel sensible."
+      ],
+      "fuentes": [
+        "gbif",
+        "wikipedia_es",
+        "wikipedia_en",
+        "aspca"
+      ],
+      "imagen": {
+        "busquedas": [
+          "Tradescantia pallida"
+        ],
+        "titulo": "File:Tradescantia pallida - Ботаничка градина Скопје (1).jpg"
+      }
+    },
+    {
+      "id_db": 12,
+      "id": "tradescantia_zebrina",
+      "nombre_cientifico": "Tradescantia zebrina",
+      "nombres_comunes": [],
+      "nombres_en": [
+        "silver inch plant",
+        "wandering jew"
+      ],
+      "grupo": "rastrera",
+      "dificultad": "facil",
+      "justificacion": "Rastrera de hojas verdes y moradas con franjas plateadas, otra posible confusión con la planta del prototipo.",
+      "descripcion": "Hierba rastrera o colgante de la familia de las Commelináceas, nativa de México y Centroamérica. Sus hojas ovaladas tienen franjas plateadas y verdes por el haz y un envés morado.",
+      "riego": {
+        "texto": "Riego moderado: mantener el sustrato apenas húmedo y dejar secar la superficie entre riegos.",
+        "frecuencia_orientativa": "Aproximadamente cada 4 a 7 días, según clima."
+      },
+      "luz": {
+        "texto": "Luz brillante indirecta; con poca luz pierde las franjas de color."
+      },
+      "toxicidad": {
+        "texto": "No se encontró una ficha propia de la especie. La ASPCA lista como tóxica (dermatitis) a otra especie del género, Tradescantia fluminensis; por precaución, manipúlela con cuidado y manténgala fuera del alcance de mascotas.",
+        "verificada": false,
+        "fuente_url": "https://www.aspca.org/pet-care/animal-poison-control/toxic-and-non-toxic-plants/inch-plant"
+      },
+      "recomendaciones": [
+        "Crece rápido: pódela para mantenerla compacta.",
+        "Se propaga con esquejes en agua o sustrato.",
+        "Evite el exceso de riego en épocas frescas."
+      ],
+      "fuentes": [
+        "gbif",
+        "wikipedia_en",
+        "aspca"
+      ],
+      "imagen": {
+        "busquedas": [
+          "Tradescantia zebrina"
+        ],
+        "titulo": "File:20260317 Tradescantia zebrina 01.jpg"
+      }
+    }
+  ]
+}

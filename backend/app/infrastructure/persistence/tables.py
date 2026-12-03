@@ -19,6 +19,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Column,
+    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -26,11 +27,13 @@ from sqlalchemy import (
     Index,
     Integer,
     MetaData,
+    PrimaryKeyConstraint,
     SmallInteger,
     String,
     Table,
     Text,
     UniqueConstraint,
+    text,
     true,
 )
 from sqlalchemy.orm import DeclarativeBase
@@ -127,6 +130,12 @@ tbl_estado_mensaje = _catalog("tbl_estado_mensaje")
 tbl_tipo_error_calidad = _catalog("tbl_tipo_error_calidad")
 tbl_tipo_accion_auditoria = _catalog("tbl_tipo_accion_auditoria")
 tbl_tipo_mantenimiento = _catalog("tbl_tipo_mantenimiento")
+# «Mi planta» (migración 11): catálogos de grupo, dificultad, fuente de datos, licencia de imagen y estado de identificación
+tbl_grupo_planta = _catalog("tbl_grupo_planta")
+tbl_nivel_dificultad = _catalog("tbl_nivel_dificultad")
+tbl_fuente_datos_botanicos = _catalog("tbl_fuente_datos_botanicos")
+tbl_licencia_imagen = _catalog("tbl_licencia_imagen")
+tbl_estado_identificacion = _catalog("tbl_estado_identificacion")
 
 CATALOG_TABLES: dict[str, Table] = {
     t.name: t for t in metadata.tables.values() if t.name.startswith("tbl_")
@@ -859,6 +868,143 @@ tbl_mantenimiento = Table(
     ),
     Index("idx_mantenimiento_dispositivo_fecha", "id_dispositivo", "fecha_realizado"),
     Index("idx_mantenimiento_registrante_fecha", "desc_registrante", "fecha_registro"),
+)
+
+
+# --------------------------------------------------------------------------- «Mi planta» (migración 11)
+# El catálogo botánico (textos, recomendaciones) vive en `app/domain/plants_catalog.json` (versionado en el
+# repositorio, sin red). La BD guarda sólo la IDENTIDAD de cada especie (para la asociación histórica con
+# integridad referencial), la atribución de su imagen y la procedencia de sus datos.
+tbl_especie_planta = Table(
+    "tbl_especie_planta",
+    metadata,
+    Column("id_especie_planta", SmallInteger, primary_key=True, autoincrement=False),
+    Column("cod_especie_planta", String(60), nullable=False),
+    Column("desc_nombre_cientifico", String(120), nullable=False),
+    Column("desc_familia", String(80), nullable=True),
+    _fk("id_grupo_planta", "tbl_grupo_planta.id_grupo_planta", "fk_especie_planta_grupo"),
+    _fk(
+        "id_nivel_dificultad",
+        "tbl_nivel_dificultad.id_nivel_dificultad",
+        "fk_especie_planta_dificultad",
+    ),
+    Column("num_gbif_id", Integer, nullable=True),
+    Column("desc_estado_gbif", String(20), nullable=True),
+    Column("desc_version_catalogo", String(20), nullable=False),
+    Column("es_activo", Boolean, nullable=False, server_default=true()),
+    UniqueConstraint("cod_especie_planta", name="uq_especie_planta_cod"),
+    CheckConstraint(
+        "cod_especie_planta <> '' AND cod_especie_planta = trim(cod_especie_planta)",
+        name="chk_especie_planta_cod",
+    ),
+)
+
+tbl_imagen_especie = Table(
+    "tbl_imagen_especie",
+    metadata,
+    Column("id_imagen_especie", Integer, primary_key=True, autoincrement=True),
+    _fk("id_especie_planta", "tbl_especie_planta.id_especie_planta", "fk_imagen_especie_especie"),
+    Column("desc_archivo", String(120), nullable=False),
+    Column("desc_miniatura", String(120), nullable=True),
+    Column("num_ancho", SmallInteger, nullable=True),
+    Column("num_alto", SmallInteger, nullable=True),
+    Column("desc_titulo", String(300), nullable=False),
+    Column("desc_autor", String(300), nullable=False),
+    _fk(
+        "id_licencia_imagen", "tbl_licencia_imagen.id_licencia_imagen", "fk_imagen_especie_licencia"
+    ),
+    Column("desc_licencia_nombre", String(60), nullable=False),
+    Column("desc_licencia_url", String(300), nullable=True),
+    Column("desc_pagina_atribucion_url", String(500), nullable=False),
+    Column("desc_fuente", String(60), nullable=False),
+    Column("fecha_consulta", Date, nullable=False),
+    UniqueConstraint("id_especie_planta", name="uq_imagen_especie_especie"),
+    CheckConstraint("trim(desc_archivo) <> ''", name="chk_imagen_especie_archivo"),
+)
+
+tbl_especie_fuente = Table(
+    "tbl_especie_fuente",
+    metadata,
+    _fk("id_especie_planta", "tbl_especie_planta.id_especie_planta", "fk_especie_fuente_especie"),
+    _fk(
+        "id_fuente_datos_botanicos",
+        "tbl_fuente_datos_botanicos.id_fuente_datos_botanicos",
+        "fk_especie_fuente_fuente",
+    ),
+    Column("desc_url", String(500), nullable=True),
+    Column("desc_licencia_texto", String(300), nullable=False),
+    Column("fecha_consulta", Date, nullable=False),
+    PrimaryKeyConstraint(
+        "id_especie_planta", "id_fuente_datos_botanicos", name="pk_especie_fuente"
+    ),
+)
+
+# Asociación HISTÓRICA planta ↔ dispositivo (sólo inserción): asignar una planta cierra la vigente y abre otra.
+# El único cambio permitido es cerrar la vigencia (trigger `trg_planta_dispositivo_inmutable`).
+# No contiene mediciones ni modifica parámetros del hardware.
+tbl_planta_dispositivo = Table(
+    "tbl_planta_dispositivo",
+    metadata,
+    Column("id_planta_dispositivo", Integer, primary_key=True, autoincrement=True),
+    Column(
+        "id_dispositivo",
+        Integer,
+        ForeignKey(
+            "tbl_dispositivo.id_dispositivo",
+            name="fk_planta_dispositivo_dispositivo",
+            ondelete="CASCADE",
+        ),
+        nullable=False,
+    ),
+    Column("num_version", Integer, nullable=False),
+    _fk(
+        "id_especie_planta",
+        "tbl_especie_planta.id_especie_planta",
+        "fk_planta_dispositivo_especie",
+        nullable=True,
+    ),
+    _fk(
+        "id_estado_identificacion",
+        "tbl_estado_identificacion.id_estado_identificacion",
+        "fk_planta_dispositivo_estado",
+    ),
+    _fk(
+        "id_fuente_datos_botanicos",
+        "tbl_fuente_datos_botanicos.id_fuente_datos_botanicos",
+        "fk_planta_dispositivo_fuente",
+    ),
+    Column("desc_nombre_personalizado", String(80), nullable=True),
+    Column("desc_notas", Text, nullable=True),
+    Column("desc_version_catalogo", String(20), nullable=True),
+    Column("fecha_vigencia_desde", UTCDateTime, nullable=False),
+    Column("fecha_vigencia_hasta", UTCDateTime, nullable=True),
+    Column("desc_asignador", String(120), nullable=False),
+    UniqueConstraint("id_dispositivo", "num_version", name="uq_planta_dispositivo_version"),
+    CheckConstraint("num_version >= 1", name="chk_planta_dispositivo_version"),
+    CheckConstraint(
+        "id_especie_planta IS NOT NULL OR (desc_nombre_personalizado IS NOT NULL "
+        "AND trim(desc_nombre_personalizado) <> '')",
+        name="chk_planta_dispositivo_identidad",
+    ),
+    CheckConstraint(
+        "desc_nombre_personalizado IS NULL OR "
+        "(trim(desc_nombre_personalizado) <> '' AND length(desc_nombre_personalizado) <= 80)",
+        name="chk_planta_dispositivo_nombre",
+    ),
+    CheckConstraint(
+        "desc_notas IS NULL OR length(desc_notas) <= 500", name="chk_planta_dispositivo_notas"
+    ),
+    CheckConstraint(
+        "fecha_vigencia_hasta IS NULL OR fecha_vigencia_hasta >= fecha_vigencia_desde",
+        name="chk_planta_dispositivo_vigencia",
+    ),
+    Index(
+        "idx_planta_dispositivo_vigente",
+        "id_dispositivo",
+        unique=True,
+        sqlite_where=text("fecha_vigencia_hasta IS NULL"),
+    ),
+    Index("idx_planta_dispositivo_desde", "id_dispositivo", "fecha_vigencia_desde"),
 )
 
 
