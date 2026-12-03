@@ -11,6 +11,8 @@ const PAGES: Array<[string, string]> = [
   ['/historico', 'Históricos'],
   ['/alertas', 'Alertas'],
   ['/dispositivos', 'Dispositivos'],
+  ['/gemelo', 'Gemelo digital'],
+  ['/inteligencia', 'Centro de inteligencia'],
 ]
 
 function collectErrors(page: Page): string[] {
@@ -93,6 +95,8 @@ test('capturas en escritorio, tableta y móvil (claro y oscuro)', async ({ page 
     ['/', 'resumen'],
     ['/control', 'control'],
     ['/historico', 'historico'],
+    ['/gemelo', 'gemelo'],
+    ['/inteligencia', 'inteligencia'],
   ]
   for (const [name, [w, h]] of Object.entries(sizes)) {
     await page.setViewportSize({ width: w, height: h })

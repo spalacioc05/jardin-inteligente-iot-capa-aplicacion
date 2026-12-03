@@ -135,3 +135,33 @@ sólo evita enviar órdenes que sabe que serán rechazadas y nunca anula una pro
 | Iluminación automática | independiente del tanque |
 | Nivel del tanque | sin calibración no se muestra % de llenado |
 | Volumen de agua | sólo como **estimación** a 240 L/h × tiempo encendida |
+
+## Inteligencia y gemelo digital (frontend, TypeScript puro)
+
+```mermaid
+flowchart LR
+  T[(telemetría reciente<br/>≤ 500 filas · 2 h)] --> S[samples.ts<br/>orden por tiempo real · dedupe · un solo origen]
+  S --> C[cycles.ts<br/>ciclos completo / incompleto / activo]
+  S --> P[prediction.ts<br/>regresión lineal · horizonte 6 h]
+  C --> W[water.ts<br/>L = s × 240 L/h ÷ 3600]
+  C --> R[recommendations.ts<br/>reglas + evidencia]
+  P --> R
+  ST[estado del dispositivo] --> TW[twinModel.ts → DigitalTwin.tsx]
+  INV[inventario / GPIO] --> TW
+```
+
+* Los análisis usan `getTelemetryPage` (consulta acotada que ya sirven el backend local y las vistas de Supabase),
+  por lo que modo local y cloud comparten **el mismo código** y no necesitan una API nueva ni migraciones.
+* Datos reales y simulados nunca se mezclan (las funciones lanzan error si reciben ambos).
+* **Ciclos:** completo sólo si se observan arranque y parada contiguos (sin hueco > max(30 s, 4 × intervalo) ni cambio de sesión).
+  La duración tiene incertidumbre de ± un intervalo; la causa de arranque es el modo reportado; la de parada es inferida.
+* **Agua:** volumen nominal = duración × caudal nominal / 3600 (240 L/h, dato del fabricante). Los ciclos de duración desconocida
+  se excluyen y se informa la cobertura. No existe volumen medido ni se afirma ahorro.
+* **Predicción:** mínimos cuadrados sobre el tiempo real de la última sesión; ≥ 12 mediciones y ≥ 15 min; excluye riego + 120 s;
+  rechaza datos de > 120 s; no informa cruces a > 6 h; R² es descriptivo (no es una probabilidad). Incluye backtesting walk-forward.
+  Nunca emite órdenes a la bomba.
+* **Recomendaciones:** reglas `R-DATOS-01`, `R-TANQUE-01..03`, `R-SENS-01`, `R-SUELO-01..03`, `R-RIEGO-01..02`, `R-LUZ-01`; cada una con
+  evidencia, acción sugerida y tipo (observación / hipótesis). Id estable por regla ⇒ sin duplicados; desaparecen al dejar de cumplirse
+  (no hay estado persistente de resolución).
+* **Gemelo digital:** `twinModel.ts` traduce el estado reportado; sin telemetría, con datos desactualizados o desconectado todo es
+  `desconocido` (atenuado). El tanque se muestra por zonas cualitativas (2–4 / 4–5 / > 5 cm) y distancia, sin porcentaje de llenado.

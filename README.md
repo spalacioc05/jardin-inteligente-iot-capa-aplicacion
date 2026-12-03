@@ -41,6 +41,12 @@ La documentación interactiva de la API está en `http://127.0.0.1:8000/docs`.
 E2E=1 ./scripts/test.sh          # además Playwright (levanta el backend real con SQLite temporal)
 ```
 
+El servidor de Playwright se ejecuta **aislado**: fuerza `CLOUD_SYNC_ENABLED=false`, `REAL_ADAPTER=none` y credenciales
+vacías aunque el `.env` del repositorio las tenga, de modo que las pruebas nunca sincronizan con Supabase Cloud ni hablan con hardware.
+
+Con la pila local de Supabase levantada (`supabase start`), `pytest` ejecuta además `tests/test_supabase_local_authz.py`
+(autorización con usuarios y JWT reales, contrato por fila del puente); sin ella esas pruebas se omiten.
+
 Las pruebas del backend cubren dominio y reglas del firmware, ingesta (deduplicación, orden, reinicios),
 modelo de datos (integridad, catálogos, restricciones, inmutabilidad), contratos JSON Schema, adaptadores,
 puente cloud y paridad de catálogos entre Python, SQLite y las migraciones de Supabase.
@@ -108,8 +114,11 @@ Una base SQLite de desarrollo creada antes del modelo v2 debe borrarse (`backend
 | Elemento | Estado |
 |---|---|
 | Backend, simulador, ingesta, modelo SQLite, API, WebSocket | Implementado y probado (ver `scripts/test.sh`) |
-| Frontend (7 páginas, claro/oscuro, responsivo) | Implementado; pruebas Vitest y Playwright contra el backend real |
-| Migraciones de Supabase | **Escritas y revisadas sintácticamente; nunca ejecutadas contra PostgreSQL real** (RLS, triggers, RPC y permisos sin validar) |
+| Frontend (9 páginas, claro/oscuro, responsivo) | Implementado; Vitest (109) y Playwright contra el backend real con el simulador (reglas del firmware, gemelo digital, inteligencia) |
+| Gemelo digital (`/gemelo`) | SVG propio; muestra sólo el estado **reportado**; lo desconocido no se dibuja como apagado. Basado en la descripción del prototipo: **pendiente de contrastar con las fotografías** |
+| Centro de inteligencia (`/inteligencia`) | Ciclos de riego, agua **nominal** (240 L/h, no medida), predicción lineal explicable y recomendaciones por reglas. Calculado en el navegador sobre la telemetría reciente (≤ 500 filas / 2 h), igual en modo local y cloud |
+| Verificado sólo en simulación | Todas las reglas de actuación (4–5 cm, > 5 cm, sensor inválido, luz ≤ 3 %, 30 s / 5 s, suelo 50 %) se probaron contra el **simulador**; no contra el hardware |
+| Migraciones de Supabase (8) | Aplicadas en PostgreSQL local y en Supabase Cloud (42 tablas, 18 vistas). `supabase db lint` sólo da avisos benignos. RLS, roles, RPC del puente y exposición de esquemas verificados con JWT reales en la pila **local** (`test_supabase_local_authz.py`, 16 pruebas). **No** se ha automatizado una prueba equivalente contra Cloud |
 | Adaptador MQTT | Probado sólo con un cliente simulado; sin broker ni ESP32 reales |
 | Adaptador HTTP | Contrato **propuesto**; el firmware actual podría no exponerlo |
 | Adaptador RainMaker | Basado en el código del cliente oficial; **pendiente de validación física** |

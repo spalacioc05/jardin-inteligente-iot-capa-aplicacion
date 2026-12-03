@@ -2,11 +2,13 @@
 
 Especificación: [`docs/datos/diccionario-datos.md`](../docs/datos/diccionario-datos.md).
 
-> **Estado: NO ejecutado contra PostgreSQL real.** Las migraciones sólo se verificaron con un
-> analizador sintáctico (libpg_query/`pglast`: sintaxis SQL y cuerpos PL/pgSQL). No se validaron
-> tipos, nombres de columna, RLS ni funciones en una base viva. Antes de usarlas en un proyecto
-> real, aplíquelas en un entorno de prueba (`supabase start` + `supabase db reset`) y ejecute
-> `supabase db lint`.
+> **Estado:** las 8 migraciones están aplicadas en PostgreSQL local y en Supabase Cloud. Se verificaron
+> con `supabase db lint` (sólo avisos benignos: inicialización `'{}'` de `text[]` y variables OUT en SQL
+> dinámico) y con pruebas de autorización con JWT reales en la pila local
+> (`backend/tests/test_supabase_local_authz.py`). La pila local usa Postgres 15 mientras Cloud usa 17:
+> el paso a 17 requiere recrear el volumen local (`supabase stop --no-backup`, destructivo y sólo local).
+> `supabase/config.toml`: `[auth] enable_signup=false` cierra el registro abierto y `[auth.email]
+> enable_signup=true` mantiene el inicio de sesión con contraseña (en el CLI esa clave activa el proveedor).
 
 ## Orden de migraciones (`supabase/migrations/`)
 
