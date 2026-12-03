@@ -6,7 +6,6 @@ const API = '/api/v1'
 const SIM = 'SIM_Jardin_Nodo1'
 
 test.use({ launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] } })
-test.describe.configure({ mode: 'serial' })
 test.setTimeout(90_000)
 
 test.beforeEach(async ({ page }) => {
