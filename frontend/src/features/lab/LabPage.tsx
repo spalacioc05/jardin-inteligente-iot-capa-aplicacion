@@ -1,14 +1,16 @@
-import { CheckCircle2, Download, FlaskConical, GitCompare, XCircle } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { CheckCircle2, Download, FlaskConical, GitCompare, Save, Trash2, XCircle } from 'lucide-react'
+import { useMemo, useRef, useState } from 'react'
 import { PageHeader } from '@/components/PageHeader'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardBody, CardHeader } from '@/components/ui/card'
 import { Field, Input, Select } from '@/components/ui/field'
+import { CompareChart } from '@/components/charts/CompareChart'
 import { TimeSeriesChart } from '@/components/charts/TimeSeriesChart'
 import { downloadText } from '@/lib/download'
 import { fmtDuration, fmtNumber } from '@/lib/format'
 import { DEFAULT_PARAMS, compareRuns, runScenario, runToCsv, runToJson, type LabParams, type LabRun, type LabSample } from '@/lib/lab/engine'
+import { addExperiment, compareExperiments, comparisonToCsv, comparisonToJson, MAX_EXPERIMENTS, type Experiment } from '@/lib/lab/experiments'
 import { SCENARIOS, scenarioById } from '@/lib/lab/scenarios'
 import { NOMINAL_FLOW_L_PER_H } from '@/lib/analytics/water'
 
@@ -73,6 +75,11 @@ export default function LabPage() {
   const [dur, setDur] = useState<string>('')
   const [cmpOn, setCmpOn] = useState(false)
   const [cmpSoilThr, setCmpSoilThr] = useState('70')
+  const [experiments, setExperiments] = useState<Experiment[]>([])
+  const [expA, setExpA] = useState('')
+  const [expB, setExpB] = useState('')
+  const [expMsg, setExpMsg] = useState<string | null>(null)
+  const seq = useRef(0)
 
   const params: Partial<LabParams> = useMemo(() => {
     const o: Partial<LabParams> = {}
@@ -94,6 +101,25 @@ export default function LabPage() {
   const effective = { ...DEFAULT_PARAMS, ...scenario.params }
   const run = result.run
   const exportName = `laboratorio_${scenario.id}_${run?.fingerprint ?? 'sin-datos'}`
+  const expLookup = (id: string) => experiments.find((e) => e.id === id) ?? null
+  const ea = expLookup(expA)
+  const eb = expLookup(expB)
+  const expCmp = useMemo(() => (ea && eb ? compareExperiments(ea, eb) : null), [ea, eb])
+  const saveExperiment = () => {
+    if (!run) return
+    seq.current += 1
+    const r = addExperiment(experiments, run, seq.current)
+    if (!r.ok) { setExpMsg(r.reason === 'duplicado' ? 'Esa ejecución (misma huella) ya está guardada.' : `Máximo ${MAX_EXPERIMENTS} experimentos: elimine uno para guardar otro.`); return }
+    setExperiments(r.list)
+    setExpMsg(`Guardado «${r.added.name}».`)
+    if (!expA) setExpA(r.added.id)
+    else if (!expB) setExpB(r.added.id)
+  }
+  const removeExperiment = (id: string) => {
+    setExperiments((l) => l.filter((e) => e.id !== id))
+    if (expA === id) setExpA('')
+    if (expB === id) setExpB('')
+  }
 
   return (
     <div className="space-y-6">
@@ -202,6 +228,48 @@ export default function LabPage() {
                 ) : <p role="alert" className="text-sm text-danger">El umbral de la ejecución B no es válido (0–100 %).</p>}
               </CardBody>
             )}
+          </Card>
+
+          <Card data-testid="lab-experiments">
+            <CardHeader title="Experimentos" subtitle={`Guarde ejecuciones (hasta ${MAX_EXPERIMENTS}, sólo en esta pestaña), compárelas aunque sean de escenarios distintos y exporte la comparación.`} icon={<GitCompare className="size-4" />}
+              action={<Button size="sm" onClick={saveExperiment} data-testid="lab-exp-save"><Save className="size-4" aria-hidden />Guardar esta ejecución</Button>} />
+            <CardBody className="space-y-4">
+              {expMsg && <p role="status" className="text-sm text-ink-2" data-testid="lab-exp-msg">{expMsg}</p>}
+              {experiments.length === 0 ? <p className="text-sm text-ink-2">Aún no hay experimentos. Elija un escenario y parámetros, y pulse «Guardar esta ejecución»; luego cambie los parámetros y guarde otra.</p> : (
+                <ul className="space-y-1.5" data-testid="lab-exp-list">
+                  {experiments.map((e) => (
+                    <li key={e.id} className="flex items-center justify-between gap-2 rounded-xl border border-line px-3 py-2 text-sm" data-testid="lab-exp-item">
+                      <span className="min-w-0"><span className="text-ink">{e.name}</span> <span className="font-mono text-xs text-ink-2">{e.run.fingerprint}</span></span>
+                      <Button size="sm" variant="ghost" aria-label={`Eliminar experimento ${e.name}`} onClick={() => removeExperiment(e.id)}><Trash2 className="size-4" aria-hidden /></Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {experiments.length >= 2 && (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Experimento A" htmlFor="lab-exp-a"><Select id="lab-exp-a" value={expA} onChange={(e) => setExpA(e.target.value)} data-testid="lab-exp-a"><option value="">Elija…</option>{experiments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></Field>
+                  <Field label="Experimento B" htmlFor="lab-exp-b"><Select id="lab-exp-b" value={expB} onChange={(e) => setExpB(e.target.value)} data-testid="lab-exp-b"><option value="">Elija…</option>{experiments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></Field>
+                </div>
+              )}
+              {ea && eb && expCmp && (
+                <div className="space-y-4" data-testid="lab-exp-compare" data-identical={expCmp.identical}>
+                  {expCmp.identical ? <p className="text-sm text-ink-2">A y B son la misma ejecución: no hay diferencias.</p> : (
+                    <p className="text-sm text-ink" data-testid="lab-exp-diffs"><span className="font-medium">Qué cambió:</span> {expCmp.paramDiffs.length ? expCmp.paramDiffs.map((d) => `${d.param}: ${d.a} → ${d.b}`).join(' · ') : 'sólo la configuración interna (misma parametrización).'}</p>
+                  )}
+                  <CompareChart data={expCmp.soil.map((r) => ({ ...r, t: r.t * 1000 }))} aLabel="A" bLabel="B" unit="%" digits={1} color="var(--jd-green-700)" height={200} label="Humedad relativa simulada: experimento A (sólido) frente a B (discontinuo)" />
+                  <CompareChart data={expCmp.distance.map((r) => ({ ...r, t: r.t * 1000 }))} aLabel="A" bLabel="B" unit="cm" digits={1} color="var(--jd-water)" height={160} label="Distancia sensor–agua simulada: experimento A (sólido) frente a B (discontinuo)" />
+                  <div className="overflow-x-auto"><table className="w-full text-sm" data-testid="lab-exp-table">
+                    <thead className="text-left text-xs text-ink-2"><tr><th className="py-2 pr-3">Métrica</th><th className="px-3">A</th><th className="px-3">B</th><th className="px-3">B − A</th></tr></thead>
+                    <tbody>{expCmp.rows.map((r) => <tr key={r.metric} className="border-t border-line"><td className="py-1.5 pr-3">{r.metric}</td><td className="tabular px-3">{r.a} {r.unit}</td><td className="tabular px-3">{r.b} {r.unit}</td><td className="tabular px-3">{r.delta > 0 ? '+' : ''}{r.delta} {r.unit}</td></tr>)}</tbody>
+                  </table></div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button onClick={() => downloadText(`laboratorio_comparacion_${ea.run.fingerprint}_${eb.run.fingerprint}.csv`, 'text/csv', comparisonToCsv(ea, eb))} data-testid="lab-exp-csv"><Download className="size-4" aria-hidden />Comparación CSV</Button>
+                    <Button onClick={() => downloadText(`laboratorio_comparacion_${ea.run.fingerprint}_${eb.run.fingerprint}.json`, 'application/json', comparisonToJson(ea, eb))} data-testid="lab-exp-json"><Download className="size-4" aria-hidden />Comparación JSON</Button>
+                  </div>
+                  <p className="text-xs text-ink-2">Simulaciones ideales sin ruido: las diferencias muestran el efecto de los parámetros en el modelo, no del jardín real.</p>
+                </div>
+              )}
+            </CardBody>
           </Card>
         </>
       )}

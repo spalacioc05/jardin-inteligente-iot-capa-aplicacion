@@ -8,7 +8,7 @@ import type { Pt } from './history'
 
 let n = 0
 const ev = (type: EventType, iso: string, details: Record<string, unknown> = {}, simulated = true): GardenEvent => ({
-  id: `e${++n}`, categoria: 'actuador', event_uid: null, device_id: 'D', type, severity: 'info', message: '', details,
+  id: `e${++n}`, categoria: 'ACTUADOR', event_uid: null, device_id: 'D', type, severity: 'info', message: '', details,
   occurred_at: iso, received_at: iso, simulated, source: 'simulator',
 })
 const stop = (iso: string, d: number | null, sim = true) => ev('PUMP_STOP', iso, d === null ? {} : { duration_s: d }, sim)

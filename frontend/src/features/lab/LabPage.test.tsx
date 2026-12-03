@@ -67,4 +67,32 @@ describe('LabPage', () => {
     expect(within(table).getByText('Volumen nominal')).toBeInTheDocument()
     expect(within(table).getByText(/B · umbral 70 %/)).toBeInTheDocument()
   })
+
+  it('experimentos: guarda dos ejecuciones, las compara, explica qué cambió y exporta rotulado como simulación', () => {
+    const spy = vi.spyOn(download, 'downloadText').mockImplementation(() => undefined)
+    renderPage(<LabPage />)
+    fireEvent.change(screen.getByLabelText('Escenario'), { target: { value: 'riego-automatico' } })
+    fireEvent.click(screen.getByTestId('lab-exp-save'))
+    expect(screen.getByTestId('lab-exp-list')).toBeInTheDocument()
+    // misma ejecución otra vez: no se duplica
+    fireEvent.click(screen.getByTestId('lab-exp-save'))
+    expect(screen.getByTestId('lab-exp-msg')).toHaveTextContent(/ya está guardada/)
+    expect(screen.getAllByTestId('lab-exp-item')).toHaveLength(1)
+    // otro umbral
+    fireEvent.change(screen.getByLabelText(/Umbral de humedad \(%\)$/), { target: { value: '70' } })
+    fireEvent.click(screen.getByTestId('lab-exp-save'))
+    expect(screen.getAllByTestId('lab-exp-item')).toHaveLength(2)
+    // A y B se preseleccionan con las dos primeras ejecuciones guardadas
+    const cmp = screen.getByTestId('lab-exp-compare')
+    expect(cmp).toHaveAttribute('data-identical', 'false')
+    expect(screen.getByTestId('lab-exp-diffs')).toHaveTextContent('Umbral de humedad (%): 50 → 70')
+    expect(within(screen.getByTestId('lab-exp-table')).getByText('Volumen nominal')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('lab-exp-csv'))
+    expect(spy).toHaveBeenLastCalledWith(expect.stringMatching(/^laboratorio_comparacion_.*\.csv$/), 'text/csv', expect.stringContaining('laboratorio_virtual,true,'))
+    fireEvent.click(screen.getByTestId('lab-exp-json'))
+    expect(spy).toHaveBeenLastCalledWith(expect.stringMatching(/\.json$/), 'application/json', expect.stringContaining('"simulado": true'))
+    // eliminar uno vuelve a la lista sin comparación
+    fireEvent.click(screen.getAllByRole('button', { name: /Eliminar experimento/ })[0]!)
+    expect(screen.queryByTestId('lab-exp-compare')).toBeNull()
+  })
 })
