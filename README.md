@@ -115,7 +115,7 @@ Una base SQLite de desarrollo creada antes del modelo v2 debe borrarse (`backend
 | Elemento | Estado |
 |---|---|
 | Backend, simulador, ingesta, modelo SQLite, API, WebSocket | Implementado y probado (ver `scripts/test.sh`) |
-| Frontend (14 páginas, claro/oscuro, responsivo) | Implementado; Vitest (250) y Playwright (26) contra el backend real con el simulador. Nuevas en 2.0: laboratorio, diagnóstico, línea de tiempo, notificaciones, mantenimiento, informes |
+| Frontend (15 páginas, claro/oscuro, responsivo) | Implementado; Vitest (250) y Playwright (26) contra el backend real con el simulador. Nuevas en 2.0: laboratorio, diagnóstico, línea de tiempo, notificaciones, mantenimiento, informes |
 | Gemelo digital (`/gemelo`) | SVG propio, rehecho según las fotografías del montaje; sigue **en vivo** el estado **reportado** (luz, bomba/manguera, LED, buzzer); lo desconocido no se dibuja como apagado. Matera, bomba y ESP32 son conceptuales; posición de LDR e iluminación por confirmar |
 | Centro de inteligencia (`/inteligencia`) | Ciclos de riego, agua **nominal** (240 L/h, no medida), predicción lineal explicable y recomendaciones por reglas. Calculado en el navegador sobre la telemetría reciente (≤ 500 filas / 2 h), igual en modo local y cloud |
 | Verificado sólo en simulación | Todas las reglas de actuación (4–5 cm, > 5 cm, sensor inválido, luz ≤ 3 %, 30 s / 5 s, suelo 50 %) se probaron contra el **simulador**; no contra el hardware |
