@@ -82,6 +82,7 @@ scripts/     instalación, desarrollo, arranque y pruebas
 ## Documentación
 
 * [Arquitectura](docs/arquitectura/README.md): componentes, despliegue, secuencias, reglas de seguridad.
+* [Versión 2.0: módulos, métodos y límites](docs/arquitectura/v2-modulos.md): gemelo, ciclos, predicción, diagnóstico, línea de tiempo, notificaciones, laboratorio, informes y mantenimiento (con diagramas Mermaid y evidencia de pruebas).
 * [Diccionario de datos](docs/datos/diccionario-datos.md) y [diagrama ER](docs/datos/diagrama-er.md).
 * [Decisiones de arquitectura (ADR)](docs/adr/) y [escenarios de calidad](docs/arquitectura/calidad.md).
 * [Contratos](contracts/): [telemetría y eventos](contracts/telemetry.schema.json), [MQTT](contracts/mqtt.md), [HTTP](contracts/http-api.md), [puente](contracts/bridge.md).
@@ -114,11 +115,11 @@ Una base SQLite de desarrollo creada antes del modelo v2 debe borrarse (`backend
 | Elemento | Estado |
 |---|---|
 | Backend, simulador, ingesta, modelo SQLite, API, WebSocket | Implementado y probado (ver `scripts/test.sh`) |
-| Frontend (9 páginas, claro/oscuro, responsivo) | Implementado; Vitest (109) y Playwright contra el backend real con el simulador (reglas del firmware, gemelo digital, inteligencia) |
-| Gemelo digital (`/gemelo`) | SVG propio; muestra sólo el estado **reportado**; lo desconocido no se dibuja como apagado. Basado en la descripción del prototipo: **pendiente de contrastar con las fotografías** |
+| Frontend (14 páginas, claro/oscuro, responsivo) | Implementado; Vitest (250) y Playwright (26) contra el backend real con el simulador. Nuevas en 2.0: laboratorio, diagnóstico, línea de tiempo, notificaciones, mantenimiento, informes |
+| Gemelo digital (`/gemelo`) | SVG propio, rehecho según las fotografías del montaje; sigue **en vivo** el estado **reportado** (luz, bomba/manguera, LED, buzzer); lo desconocido no se dibuja como apagado. Matera, bomba y ESP32 son conceptuales; posición de LDR e iluminación por confirmar |
 | Centro de inteligencia (`/inteligencia`) | Ciclos de riego, agua **nominal** (240 L/h, no medida), predicción lineal explicable y recomendaciones por reglas. Calculado en el navegador sobre la telemetría reciente (≤ 500 filas / 2 h), igual en modo local y cloud |
 | Verificado sólo en simulación | Todas las reglas de actuación (4–5 cm, > 5 cm, sensor inválido, luz ≤ 3 %, 30 s / 5 s, suelo 50 %) se probaron contra el **simulador**; no contra el hardware |
-| Migraciones de Supabase (8) | Aplicadas en PostgreSQL local y en Supabase Cloud (42 tablas, 18 vistas). `supabase db lint` sólo da avisos benignos. RLS, roles, RPC del puente y exposición de esquemas verificados con JWT reales en la pila **local** (`test_supabase_local_authz.py`, 16 pruebas). **No** se ha automatizado una prueba equivalente contra Cloud |
+| Migraciones de Supabase (9) | La **9 (mantenimiento) está validada sólo en PostgreSQL local; no aplicada en Cloud**. Las 8 anteriores: Aplicadas en PostgreSQL local y en Supabase Cloud (42 tablas, 18 vistas). `supabase db lint` sólo da avisos benignos. RLS, roles, RPC del puente y exposición de esquemas verificados con JWT reales en la pila **local** (`test_supabase_local_authz.py`, 16 pruebas). **No** se ha automatizado una prueba equivalente contra Cloud |
 | Adaptador MQTT | Probado sólo con un cliente simulado; sin broker ni ESP32 reales |
 | Adaptador HTTP | Contrato **propuesto**; el firmware actual podría no exponerlo |
 | Adaptador RainMaker | Basado en el código del cliente oficial; **pendiente de validación física** |
@@ -127,3 +128,15 @@ Una base SQLite de desarrollo creada antes del modelo v2 debe borrarse (`backend
 | Mensajes MQTT «propuestos» (ack, configuración, estado) | Requieren soporte del firmware |
 
 Capturas (escritorio, tableta, móvil; claro y oscuro): [`docs/capturas/`](docs/capturas/).
+
+### Despliegue de la migración 9 (NO ejecutada en Cloud)
+
+Sólo con autorización explícita, tras revisar `supabase/migrations/20261203000009_mantenimiento.sql`:
+
+```bash
+supabase link --project-ref mtfkuygabbgdjhlcmutw
+supabase db push --dry-run     # muestra lo que se aplicaría
+supabase db push               # aplica únicamente la migración pendiente (9)
+```
+
+Mientras no se aplique, la página «Mantenimiento» en la versión desplegada mostrará un aviso claro («falta aplicar la migración 9») y el resto de la aplicación no se ve afectado.

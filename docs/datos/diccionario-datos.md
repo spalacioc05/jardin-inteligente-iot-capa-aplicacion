@@ -289,6 +289,17 @@ Instancias por dispositivo; **reutilizan** los catálogos existentes (no hay cat
   el cableado real; se declaran explícitamente (`assign_gpio` / SQL). Vista `view_inventario_dispositivo`
   (`view_api_inventario` en Supabase); API local `GET /devices/{id}/inventory`.
 
+### 5.11c Bitácora de mantenimiento (Supabase: migración 9 · SQLite: revisión Alembic 0002)
+
+* `catalog_schema.tbl_tipo_mantenimiento` (ids estables 1–7: `CALIBRACION`, `LIMPIEZA`, `REVISION`, `REEMPLAZO`, `RECARGA_TANQUE`, `CABLEADO`, `OTRO`) y dos acciones de auditoría
+  (`7 maintenance.create`, `8 maintenance.void`).
+* `core_schema.tbl_mantenimiento`: `id_mantenimiento` PK · `id_dispositivo` FK (cascade) · `id_tipo_mantenimiento` FK · `cod_componente` NULL (sensor/actuador del inventario o
+  `tanque|manguera|caja_circuitos|estructura|esp32`) · `desc_detalle` (1–1000) · `fecha_realizado` (≥ 2020, no futura > 5 min) · `fecha_registro` (la fija el servidor) ·
+  `id_registrante`/`desc_registrante` (en SQLite sólo `desc_registrante`) · `es_anulado`, `fecha_anulacion`, anulador y `desc_motivo_anulacion` (obligatorio al anular, `chk_mantenimiento_anulacion`).
+* **Append-only:** el trigger `trg_mantenimiento_inmutable` sólo permite pasar de vigente a anulado sin tocar otro dato. En Supabase no hay INSERT/UPDATE/DELETE directo para ningún rol:
+  se escribe con `api_schema.fn_registrar_mantenimiento` / `fn_anular_mantenimiento` (SECURITY DEFINER, `search_path=''`) y se lee con `view_api_mantenimiento` / `view_api_tipo_mantenimiento` (`security_invoker`).
+* Permisos: lectura nivel ≥ 1 sobre el dispositivo; alta nivel ≥ 2; anular administrador o quien lo registró. No contiene mediciones.
+
 ### 5.12 Sólo SQLite local
 
 `tbl_cola_sincronizacion` (outbox): `id_cola` PK · `cod_tipo` (`telemetry|event|quality|command_result`, `chk`) ·
