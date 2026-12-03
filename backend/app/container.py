@@ -10,6 +10,7 @@ from app.application.command_service import CommandService
 from app.application.config_service import ConfigService
 from app.application.hub import Hub
 from app.application.ingest import IngestService
+from app.application.maintenance_service import MaintenanceService
 from app.application.ports import CompositePublisher
 from app.application.runtime import DeviceManager
 from app.domain.models import AdapterKind, DeviceInfo, utcnow
@@ -47,6 +48,7 @@ class Container:
         self.manager.config = self.config
         self.manager.commands = self.commands
         self.analytics = AnalyticsService(self.repo)
+        self.maintenance = MaintenanceService(self.repo)
         self.command_limiter = RateLimiter(settings.command_rate_limit_per_min)
         self.config_limiter = RateLimiter(settings.config_rate_limit_per_min)
         self.sync = None

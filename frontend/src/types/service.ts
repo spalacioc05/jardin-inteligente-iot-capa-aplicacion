@@ -1,6 +1,6 @@
 import type {
   AdapterKind, Command, CommandRequest, ConfigState, ConfigValues, DeviceStatus, DeviceSummary,
-  EventFilters, GardenEvent, InventoryItem, Page, Principal, QualityError, QualitySummary, RealtimeMessage, Scenario, Series, Summary,
+  EventFilters, GardenEvent, InventoryItem, MaintenanceEntry, MaintenanceInput, MaintenanceType, Page, Principal, QualityError, QualitySummary, RealtimeMessage, Scenario, Series, Summary,
   SystemInfo, Telemetry, VariableKey,
 } from './api'
 
@@ -54,6 +54,12 @@ export interface GardenService {
   getInventory(deviceId: string): Promise<InventoryItem[]>
   getQualityErrors(deviceId: string, q: Range & { page?: number; pageSize?: number }): Promise<Page<QualityError>>
   getQualitySummary(deviceId: string, q?: Range): Promise<QualitySummary>
+
+  /** Bitácora de mantenimiento (registro humano, sólo anulable con motivo; nunca editable ni borrable). */
+  listMaintenanceTypes(): Promise<MaintenanceType[]>
+  listMaintenance(deviceId: string): Promise<MaintenanceEntry[]>
+  addMaintenance(deviceId: string, input: MaintenanceInput): Promise<MaintenanceEntry>
+  voidMaintenance(id: number, reason: string): Promise<MaintenanceEntry>
 
   listScenarios(): Promise<Scenario[]>
   setScenario(deviceId: string, scenario: string): Promise<void>

@@ -1414,6 +1414,191 @@ class Repository:
                 )
             )
 
+    # ------------------------------------------------------------------ mantenimiento
+    @staticmethod
+    def _maintenance_row(r: Any) -> dict[str, Any]:
+        def iso(d: datetime | None) -> str | None:
+            return d.isoformat().replace("+00:00", "Z") if d else None
+
+        return {
+            "id": r.id_mantenimiento,
+            "device_id": r.cod_dispositivo,
+            "simulated": bool(r.es_simulado),
+            "type": r.cod_tipo_mantenimiento,
+            "type_label": r.desc_tipo_mantenimiento,
+            "component": r.cod_componente,
+            "detail": r.desc_detalle,
+            "performed_at": iso(r.fecha_realizado),
+            "registered_at": iso(r.fecha_registro),
+            "registered_by": r.desc_registrante,
+            "voided": bool(r.es_anulado),
+            "voided_at": iso(r.fecha_anulacion),
+            "voided_by": r.desc_anulador,
+            "void_reason": r.desc_motivo_anulacion,
+        }
+
+    def _maintenance_select(self):
+        m, d, t = T.tbl_mantenimiento, T.tbl_dispositivo, T.tbl_tipo_mantenimiento
+        return (
+            select(
+                m,
+                d.c.cod_dispositivo,
+                d.c.es_simulado,
+                t.c.cod_tipo_mantenimiento,
+                t.c.desc_tipo_mantenimiento,
+            )
+            .join(d, d.c.id_dispositivo == m.c.id_dispositivo)
+            .join(t, t.c.id_tipo_mantenimiento == m.c.id_tipo_mantenimiento)
+        )
+
+    async def list_maintenance_types(self) -> list[dict[str, str]]:
+        t = T.tbl_tipo_mantenimiento
+        async with self.db.session() as s:
+            rows = (
+                await s.execute(
+                    select(t.c.cod_tipo_mantenimiento, t.c.desc_tipo_mantenimiento)
+                    .where(t.c.es_activo.is_(True))
+                    .order_by(t.c.id_tipo_mantenimiento)
+                )
+            ).all()
+        return [{"code": r[0], "label": r[1]} for r in rows]
+
+    async def list_maintenance(
+        self, device_id: str, limit: int, offset: int
+    ) -> tuple[list[dict[str, Any]], int]:
+        m = T.tbl_mantenimiento
+        dev = await self._dev(device_id)
+        async with self.db.session() as s:
+            total = (
+                await s.execute(
+                    select(func.count()).select_from(m).where(m.c.id_dispositivo == dev)
+                )
+            ).scalar_one()
+            rows = (
+                await s.execute(
+                    self._maintenance_select()
+                    .where(m.c.id_dispositivo == dev)
+                    .order_by(m.c.fecha_realizado.desc(), m.c.id_mantenimiento.desc())
+                    .limit(limit)
+                    .offset(offset)
+                )
+            ).all()
+        return [self._maintenance_row(r) for r in rows], total
+
+    async def get_maintenance(self, mid: int) -> dict[str, Any] | None:
+        async with self.db.session() as s:
+            r = (
+                await s.execute(
+                    self._maintenance_select().where(T.tbl_mantenimiento.c.id_mantenimiento == mid)
+                )
+            ).one_or_none()
+        return self._maintenance_row(r) if r else None
+
+    async def device_components(self, device_id: str) -> set[str]:
+        """Sensores y actuadores inventariados del dispositivo (componentes mantenibles)."""
+        dev = await self._dev(device_id)
+        async with self.db.session() as s:
+            sensors = (
+                await s.execute(
+                    select(T.tbl_sensor.c.cod_sensor).where(T.tbl_sensor.c.id_dispositivo == dev)
+                )
+            ).scalars()
+            out = set(sensors)
+            actuators = (
+                await s.execute(
+                    select(T.tbl_actuador.c.cod_actuador).where(
+                        T.tbl_actuador.c.id_dispositivo == dev
+                    )
+                )
+            ).scalars()
+            out |= set(actuators)
+        return out
+
+    async def count_maintenance_since(self, registrant: str, since: datetime) -> int:
+        m = T.tbl_mantenimiento
+        async with self.db.session() as s:
+            return (
+                await s.execute(
+                    select(func.count())
+                    .select_from(m)
+                    .where(m.c.desc_registrante == registrant, m.c.fecha_registro > since)
+                )
+            ).scalar_one()
+
+    async def add_maintenance(
+        self,
+        device_id: str,
+        type_code: str,
+        component: str | None,
+        detail: str,
+        performed_at: datetime,
+        registrant: str,
+        role: str | None,
+    ) -> dict[str, Any]:
+        dev = await self._dev(device_id)
+        m = T.tbl_mantenimiento
+        async with self.db.session() as s:
+            res = await s.execute(
+                m.insert().values(
+                    id_dispositivo=dev,
+                    id_tipo_mantenimiento=cid("tbl_tipo_mantenimiento", type_code),
+                    cod_componente=component,
+                    desc_detalle=detail,
+                    fecha_realizado=performed_at,
+                    fecha_registro=utcnow(),
+                    desc_registrante=registrant,
+                )
+            )
+            mid = res.inserted_primary_key[0]
+            await s.execute(
+                T.tbl_auditoria.insert().values(
+                    fecha_evento=utcnow(),
+                    desc_actor=registrant,
+                    id_rol=cid("tbl_rol", role) if role in CATALOG_IDS["tbl_rol"] else None,
+                    id_tipo_accion_auditoria=cid("tbl_tipo_accion_auditoria", "maintenance.create"),
+                    id_dispositivo=dev,
+                    cod_objetivo=f"maintenance:{mid}",
+                    detalle={"tipo": type_code, "componente": component},
+                )
+            )
+        row = await self.get_maintenance(mid)
+        assert row is not None
+        return row
+
+    async def void_maintenance(
+        self, mid: int, reason: str, actor: str, role: str | None
+    ) -> dict[str, Any]:
+        m = T.tbl_mantenimiento
+        now = utcnow()
+        async with self.db.session() as s:
+            dev = (
+                await s.execute(select(m.c.id_dispositivo).where(m.c.id_mantenimiento == mid))
+            ).scalar_one()
+            await s.execute(
+                update(m)
+                .where(m.c.id_mantenimiento == mid, m.c.es_anulado.is_(False))
+                .values(
+                    es_anulado=True,
+                    fecha_anulacion=now,
+                    desc_anulador=actor,
+                    desc_motivo_anulacion=reason,
+                )
+            )
+            await s.execute(
+                T.tbl_auditoria.insert().values(
+                    fecha_evento=now,
+                    desc_actor=actor,
+                    id_rol=cid("tbl_rol", role) if role in CATALOG_IDS["tbl_rol"] else None,
+                    id_tipo_accion_auditoria=cid("tbl_tipo_accion_auditoria", "maintenance.void"),
+                    id_dispositivo=dev,
+                    cod_objetivo=f"maintenance:{mid}",
+                    detalle={"motivo": reason},
+                )
+            )
+        row = await self.get_maintenance(mid)
+        assert row is not None
+        return row
+
     async def list_audit(self, limit: int, offset: int) -> tuple[list[dict[str, Any]], int]:
         a, r, ac = T.tbl_auditoria, T.tbl_rol, T.tbl_tipo_accion_auditoria
         async with self.db.session() as s:

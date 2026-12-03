@@ -102,6 +102,24 @@ class AuditAction(StrEnum):
     ADAPTER_SWITCH = "adapter.switch"
     SIMULATOR_SCENARIO = "simulator.scenario"
     SIMULATOR_FAULT = "simulator.fault"
+    MAINTENANCE_CREATE = "maintenance.create"
+    MAINTENANCE_VOID = "maintenance.void"
+
+
+class MaintenanceType(StrEnum):
+    """Tipos de mantenimiento (catálogo `tbl_tipo_mantenimiento`, migración 9 de Supabase)."""
+
+    CALIBRACION = "CALIBRACION"
+    LIMPIEZA = "LIMPIEZA"
+    REVISION = "REVISION"
+    REEMPLAZO = "REEMPLAZO"
+    RECARGA_TANQUE = "RECARGA_TANQUE"
+    CABLEADO = "CABLEADO"
+    OTRO = "OTRO"
+
+
+# piezas que no son sensor ni actuador pero sí se pueden mantener
+STRUCTURAL_COMPONENTS = ("tanque", "manguera", "caja_circuitos", "estructura", "esp32")
 
 
 class Role(StrEnum):
@@ -248,6 +266,17 @@ CATALOG_IDS: dict[str, dict[str, int]] = {
         AuditAction.ADAPTER_SWITCH: 4,
         AuditAction.SIMULATOR_SCENARIO: 5,
         AuditAction.SIMULATOR_FAULT: 6,
+        AuditAction.MAINTENANCE_CREATE: 7,
+        AuditAction.MAINTENANCE_VOID: 8,
+    },
+    "tbl_tipo_mantenimiento": {
+        MaintenanceType.CALIBRACION: 1,
+        MaintenanceType.LIMPIEZA: 2,
+        MaintenanceType.REVISION: 3,
+        MaintenanceType.REEMPLAZO: 4,
+        MaintenanceType.RECARGA_TANQUE: 5,
+        MaintenanceType.CABLEADO: 6,
+        MaintenanceType.OTRO: 7,
     },
 }
 

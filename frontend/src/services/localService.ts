@@ -1,6 +1,6 @@
 import type {
   AdapterKind, Command, CommandRequest, ConfigState, ConfigValues, DeviceStatus, DeviceSummary,
-  EventFilters, GardenEvent, InventoryItem, Page, Principal, QualityError, QualitySummary, RealtimeMessage, Scenario, Series, Summary, SystemInfo,
+  EventFilters, GardenEvent, InventoryItem, MaintenanceEntry, MaintenanceInput, MaintenanceType, Page, Principal, QualityError, QualitySummary, RealtimeMessage, Scenario, Series, Summary, SystemInfo,
   Telemetry, VariableKey,
 } from '@/types/api'
 import type { AuthPort, GardenService, Range } from '@/types/service'
@@ -127,6 +127,14 @@ export const localService: GardenService = {
     request<Page<QualityError>>(`/devices/${d(id)}/quality-errors${qs({ from: q.from, to: q.to, page: q.page, page_size: q.pageSize })}`),
   getQualitySummary: (id, q) =>
     request<QualitySummary>(`/devices/${d(id)}/quality-summary${qs({ from: q?.from, to: q?.to })}`),
+
+  listMaintenanceTypes: () => request<MaintenanceType[]>('/maintenance/types'),
+  listMaintenance: (id) =>
+    request<Page<MaintenanceEntry>>(`/devices/${d(id)}/maintenance${qs({ page_size: 200 })}`).then((r) => r.items),
+  addMaintenance: (id, input: MaintenanceInput) =>
+    request<MaintenanceEntry>(`/devices/${d(id)}/maintenance`, { method: 'POST', body: JSON.stringify(input) }),
+  voidMaintenance: (id, reason) =>
+    request<MaintenanceEntry>(`/maintenance/${id}/void`, { method: 'POST', body: JSON.stringify({ reason }) }),
 
   listScenarios: () => request<Scenario[]>('/simulator/scenarios'),
   async setScenario(id, scenario) {

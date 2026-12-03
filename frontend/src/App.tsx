@@ -24,6 +24,7 @@ const TwinPage = lazy(() => import('@/features/twin/TwinPage'))
 const IntelligencePage = lazy(() => import('@/features/intelligence/IntelligencePage'))
 const DiagnosticsPage = lazy(() => import('@/features/diagnostics/DiagnosticsPage'))
 const ReportsPage = lazy(() => import('@/features/reports/ReportsPage'))
+const MaintenancePage = lazy(() => import('@/features/maintenance/MaintenancePage'))
 const LabPage = lazy(() => import('@/features/lab/LabPage'))
 
 const PageFallback = () => (
@@ -47,6 +48,7 @@ export const routes = [
       { path: 'diagnostico', element: lazyEl(<DiagnosticsPage />) },
       { path: 'laboratorio', element: lazyEl(<LabPage />) },
       { path: 'informes', element: lazyEl(<ReportsPage />) },
+      { path: 'mantenimiento', element: lazyEl(<MaintenancePage />) },
       { path: 'monitoreo', element: lazyEl(<MonitoringPage />) },
       { path: 'control', element: lazyEl(<ControlPage />) },
       { path: 'configuracion', element: lazyEl(<ConfigurationPage />) },

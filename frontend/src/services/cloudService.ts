@@ -3,14 +3,14 @@
  *  Únicamente `api_schema` está expuesto por PostgREST; los esquemas internos nunca se consultan desde el navegador. */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type {
-  CommandRequest, EventFilters, GardenEvent, InventoryItem, Page, Principal, QualitySummary, Role, Series, SeriesPoint, Summary,
+  CommandRequest, EventFilters, GardenEvent, InventoryItem, MaintenanceEntry, MaintenanceInput, MaintenanceType, Page, Principal, QualitySummary, Role, Series, SeriesPoint, Summary,
   SystemInfo, VariableKey, QualityErrorType,
 } from '@/types/api'
 import type { AuthPort, GardenService, Range } from '@/types/service'
 import { env } from '@/lib/env'
 import { VARIABLE_KEYS } from '@/lib/format'
 import { ApiError } from './http'
-import { toCommand, toConfig, toDevice, toEvent, toInventoryItem, toQualityError, toStatus, toTelemetry, type Row } from './cloudMappers'
+import { toCommand, toConfig, toDevice, toEvent, toInventoryItem, toMaintenance, toQualityError, toStatus, toTelemetry, type Row } from './cloudMappers'
 
 const BUCKETS = [10, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 14400, 21600, 43200, 86400]
 export function pickBucket(fromMs: number, toMs: number, maxPoints: number): number {
@@ -50,6 +50,19 @@ function fail(error: { code?: string; message?: string } | null): never {
     UNAUTHORIZED: 'Sesión no válida. Inicie sesión de nuevo.',
   }
   throw new ApiError(status, code, friendly[code] ?? msg.replace(/^VALIDATION_ERROR:?/, '').trim() ?? msg)
+}
+
+/** La bitácora vive en la migración 9: si aún no está aplicada en Supabase, el error debe decirlo con claridad. */
+async function maintenanceMissing<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run()
+  } catch (e) {
+    const m = e instanceof ApiError ? e.message : ''
+    if (/PGRST20[25]|42P01|42883|does not exist|schema cache|Could not find/i.test(m)) {
+      throw new ApiError(501, 'NOT_DEPLOYED', 'La bitácora de mantenimiento aún no está desplegada en Supabase (falta aplicar la migración 9).')
+    }
+    throw e
+  }
 }
 
 async function must<T>(p: PromiseLike<{ data: T | null; error: { code?: string; message?: string } | null }>): Promise<T> {
@@ -308,6 +321,38 @@ export const cloudService: GardenService = {
       if (count) { por_tipo[t] = count; total += count }
     }
     return { por_tipo, total }
+  },
+
+  async listMaintenanceTypes(): Promise<MaintenanceType[]> {
+    const rows = await maintenanceMissing(() => must<Row[]>(getClient().from('view_api_tipo_mantenimiento').select('*')))
+    return rows.map((r) => ({ code: String(r.cod_tipo_mantenimiento), label: String(r.desc_tipo_mantenimiento) }))
+  },
+  async listMaintenance(key): Promise<MaintenanceEntry[]> {
+    const rows = await maintenanceMissing(() =>
+      must<Row[]>(getClient().from('view_api_mantenimiento').select('*').eq('cod_dispositivo', key)
+        .order('fecha_realizado', { ascending: false }).order('id_mantenimiento', { ascending: false }).limit(200)),
+    )
+    return rows.map(toMaintenance)
+  },
+  async addMaintenance(key, input: MaintenanceInput): Promise<MaintenanceEntry> {
+    const row = await maintenanceMissing(() =>
+      must<Row>(getClient().rpc('fn_registrar_mantenimiento', {
+        p_cod_dispositivo: key, p_cod_tipo_mantenimiento: input.type, p_desc_detalle: input.detail,
+        p_cod_componente: input.component || null, p_fecha_realizado: input.performed_at || null,
+      })),
+    )
+    return toMaintenance(row)
+  },
+  async voidMaintenance(id, reason): Promise<MaintenanceEntry> {
+    try {
+      const row = await maintenanceMissing(() =>
+        must<Row>(getClient().rpc('fn_anular_mantenimiento', { p_id_mantenimiento: id, p_motivo: reason })),
+      )
+      return toMaintenance(row)
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'DEVICE_NOT_FOUND') throw new ApiError(404, 'NOT_FOUND', 'Registro de mantenimiento no encontrado.')
+      throw e
+    }
   },
 
   listScenarios: async () => [],

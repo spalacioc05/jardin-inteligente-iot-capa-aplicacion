@@ -336,6 +336,39 @@ export interface InventoryItem {
   funcion: string | null
 }
 
+/** Tipo de mantenimiento (catálogo). */
+export interface MaintenanceType {
+  code: string
+  label: string
+}
+
+/** Registro de la bitácora de mantenimiento: texto escrito por una persona, nunca una medición. */
+export interface MaintenanceEntry {
+  id: number
+  device_id: string
+  simulated: boolean
+  type: string
+  type_label: string
+  component: string | null
+  detail: string
+  /** Cuándo se hizo el trabajo (lo indica quien registra). */
+  performed_at: string
+  /** Cuándo se asentó en el sistema (lo fija el servidor). */
+  registered_at: string
+  registered_by: string
+  voided: boolean
+  voided_at: string | null
+  voided_by: string | null
+  void_reason: string | null
+}
+
+export interface MaintenanceInput {
+  type: string
+  detail: string
+  component?: string | null
+  performed_at?: string | null
+}
+
 /** Clave de deduplicación de telemetría en el cliente. */
 export const telemetryKey = (t: Pick<Telemetry, 'sesion_arranque' | 'secuencia'>): string =>
   `${t.sesion_arranque}:${t.secuencia}`

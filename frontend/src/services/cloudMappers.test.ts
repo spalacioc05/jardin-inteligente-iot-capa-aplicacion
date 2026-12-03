@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { telemetryKey, timestampPrefix } from '@/types/api'
 import { pickBucket } from './cloudService'
-import { toCommand, toDevice, toEvent, toQualityError, toStatus, toTelemetry } from './cloudMappers'
+import { toCommand, toDevice, toEvent, toMaintenance, toQualityError, toStatus, toTelemetry } from './cloudMappers'
 
 describe('pickBucket', () => {
   const h = 3600_000
@@ -88,5 +88,20 @@ describe('origen de la fecha de medición', () => {
     expect(st.last_measurement_at).toBeNull()
     expect(st.last_reference_at).toBe('2026-12-02T10:00:01Z')
     expect(st.last_timestamp_source).toBe('RECEPCION')
+  })
+})
+
+describe('toMaintenance', () => {
+  it('mapea la vista de la bitácora y deja claro quién anuló sólo si se conoce', () => {
+    const m = toMaintenance({
+      id_mantenimiento: 7, cod_dispositivo: 'esp32-1', es_simulado: false, cod_tipo_mantenimiento: 'CALIBRACION', desc_tipo_mantenimiento: 'Calibración de un sensor',
+      cod_componente: 'suelo', desc_detalle: 'Calibrado', fecha_realizado: '2026-12-03T15:00:00+00:00', fecha_registro: '2026-12-03T15:01:00+00:00',
+      desc_registrante: 'ana@example.org', es_anulado: true, fecha_anulacion: '2026-12-03T16:00:00+00:00', desc_motivo_anulacion: 'Error',
+    })
+    expect(m).toMatchObject({ id: 7, device_id: 'esp32-1', simulated: false, type: 'CALIBRACION', component: 'suelo', voided: true, void_reason: 'Error', voided_by: null })
+  })
+  it('tolera campos opcionales ausentes', () => {
+    const m = toMaintenance({ id_mantenimiento: '9', cod_dispositivo: 'x', cod_tipo_mantenimiento: 'OTRO', fecha_realizado: 'a', fecha_registro: 'b' })
+    expect(m).toMatchObject({ id: 9, component: null, detail: '', voided: false, void_reason: null, type_label: 'OTRO' })
   })
 })

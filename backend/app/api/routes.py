@@ -15,6 +15,8 @@ from app.api.schemas import (
     DeviceSummary,
     FaultRequest,
     HealthResponse,
+    MaintenanceCreate,
+    MaintenanceVoid,
     Page,
     PrincipalResponse,
     ScenarioRequest,
@@ -23,6 +25,7 @@ from app.api.schemas import (
 )
 from app.application.command_service import CommandBlocked, DeviceNotAvailable
 from app.application.config_service import VersionConflict
+from app.application.maintenance_service import MaintenanceError
 from app.application.ports import Principal
 from app.container import Container
 from app.domain.models import (
@@ -476,3 +479,50 @@ async def audit_logs(
 ) -> dict[str, Any]:
     items, total = await c.repo.list_audit(page_size, (page - 1) * page_size)
     return {"items": items, "total": total, "page": page, "page_size": page_size}
+
+
+# --------------------------------------------------------------------------- mantenimiento
+@router.get("/maintenance/types", tags=["mantenimiento"])
+async def maintenance_types(c: C, _: Annotated[Principal, Depends(ANY)]) -> list[dict[str, str]]:
+    return await c.repo.list_maintenance_types()
+
+
+@router.get("/devices/{device_id}/maintenance", tags=["mantenimiento"])
+async def list_maintenance(
+    device_id: str,
+    c: C,
+    _: Annotated[Principal, Depends(ANY)],
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=200)] = 100,
+) -> dict[str, Any]:
+    _device(c, device_id)
+    items, total = await c.repo.list_maintenance(device_id, page_size, (page - 1) * page_size)
+    return {"items": items, "total": total, "page": page, "page_size": page_size}
+
+
+@router.post("/devices/{device_id}/maintenance", status_code=201, tags=["mantenimiento"])
+async def create_maintenance(
+    device_id: str, body: MaintenanceCreate, c: C, p: Annotated[Principal, Depends(CONTROL)]
+) -> dict[str, Any]:
+    _device(c, device_id)
+    try:
+        return await c.maintenance.register(
+            device_id,
+            p,
+            type_code=body.type,
+            detail=body.detail,
+            component=body.component,
+            performed_at=body.performed_at,
+        )
+    except MaintenanceError as exc:
+        raise ApiError(exc.status, exc.code, str(exc)) from exc
+
+
+@router.post("/maintenance/{maintenance_id}/void", tags=["mantenimiento"])
+async def void_maintenance(
+    maintenance_id: int, body: MaintenanceVoid, c: C, p: Annotated[Principal, Depends(CONTROL)]
+) -> dict[str, Any]:
+    try:
+        return await c.maintenance.void(maintenance_id, p, body.reason)
+    except MaintenanceError as exc:
+        raise ApiError(exc.status, exc.code, str(exc)) from exc

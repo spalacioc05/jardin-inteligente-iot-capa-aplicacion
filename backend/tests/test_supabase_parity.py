@@ -24,7 +24,7 @@ def sql(pattern: str) -> str:
 
 
 def seeds() -> dict[str, dict[str, int]]:
-    text = sql("*catalogos.sql")
+    text = sql("*.sql")  # el catálogo puede ampliarse en migraciones posteriores (aditivas)
     out: dict[str, dict[str, int]] = {}
     for m in re.finditer(
         r"insert into catalog_schema\.(tbl_\w+)\s*\(([^)]*)\)\s*values(.*?)\)\s*;[ \t]*$",
@@ -34,9 +34,9 @@ def seeds() -> dict[str, dict[str, int]]:
         table, cols, body = m.group(1), m.group(2), m.group(3)
         if "cod_" not in cols:
             continue
-        out[table] = {
-            r.group(2): int(r.group(1)) for r in re.finditer(r"\(\s*(\d+)\s*,\s*'([^']+)'", body)
-        }
+        out.setdefault(table, {}).update(
+            {r.group(2): int(r.group(1)) for r in re.finditer(r"\(\s*(\d+)\s*,\s*'([^']+)'", body)}
+        )
     return out
 
 

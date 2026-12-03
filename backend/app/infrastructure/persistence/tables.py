@@ -126,6 +126,7 @@ tbl_tipo_mensaje = _catalog("tbl_tipo_mensaje")
 tbl_estado_mensaje = _catalog("tbl_estado_mensaje")
 tbl_tipo_error_calidad = _catalog("tbl_tipo_error_calidad")
 tbl_tipo_accion_auditoria = _catalog("tbl_tipo_accion_auditoria")
+tbl_tipo_mantenimiento = _catalog("tbl_tipo_mantenimiento")
 
 CATALOG_TABLES: dict[str, Table] = {
     t.name: t for t in metadata.tables.values() if t.name.startswith("tbl_")
@@ -801,6 +802,63 @@ tbl_auditoria = Table(
     Column("cod_objetivo", String(160), nullable=True),
     Column("detalle", JSON, nullable=False),
     Index("idx_auditoria_fecha", "fecha_evento"),
+)
+
+
+# --------------------------------------------------------------------------- mantenimiento
+# Registro de lo que una persona hizo en el prototipo. Sólo se puede ANULAR (con motivo), nunca editar ni
+# borrar (trigger `trg_mantenimiento_inmutable`). No contiene mediciones: es texto escrito por un usuario.
+tbl_mantenimiento = Table(
+    "tbl_mantenimiento",
+    metadata,
+    Column("id_mantenimiento", Integer, primary_key=True, autoincrement=True),
+    Column(
+        "id_dispositivo",
+        Integer,
+        ForeignKey(
+            "tbl_dispositivo.id_dispositivo",
+            name="fk_mantenimiento_dispositivo",
+            ondelete="CASCADE",
+        ),
+        nullable=False,
+    ),
+    _fk(
+        "id_tipo_mantenimiento",
+        "tbl_tipo_mantenimiento.id_tipo_mantenimiento",
+        "fk_mantenimiento_tipo",
+    ),
+    Column("cod_componente", String(40), nullable=True),
+    Column("desc_detalle", Text, nullable=False),
+    Column("fecha_realizado", UTCDateTime, nullable=False),
+    Column("fecha_registro", UTCDateTime, nullable=False),
+    Column("desc_registrante", String(120), nullable=False),
+    Column("es_anulado", Boolean, nullable=False, server_default="0"),
+    Column("fecha_anulacion", UTCDateTime, nullable=True),
+    Column("desc_anulador", String(120), nullable=True),
+    Column("desc_motivo_anulacion", Text, nullable=True),
+    CheckConstraint(
+        "cod_componente IS NULL OR (cod_componente <> '' AND cod_componente = trim(cod_componente))",
+        name="chk_mantenimiento_componente",
+    ),
+    CheckConstraint(
+        "trim(desc_detalle) <> '' AND length(desc_detalle) <= 1000",
+        name="chk_mantenimiento_detalle",
+    ),
+    CheckConstraint("fecha_realizado >= '2020-01-01 00:00:00'", name="chk_mantenimiento_fecha_min"),
+    # no se registran trabajos «del futuro» (margen de 5 min por desajustes de reloj)
+    CheckConstraint(
+        "julianday(fecha_realizado) <= julianday(fecha_registro) + 5.0 / 1440",
+        name="chk_mantenimiento_no_futuro",
+    ),
+    CheckConstraint(
+        "(es_anulado = 0 AND fecha_anulacion IS NULL AND desc_anulador IS NULL "
+        "AND desc_motivo_anulacion IS NULL) OR "
+        "(es_anulado = 1 AND fecha_anulacion IS NOT NULL AND desc_anulador IS NOT NULL "
+        "AND desc_motivo_anulacion IS NOT NULL AND trim(desc_motivo_anulacion) <> '')",
+        name="chk_mantenimiento_anulacion",
+    ),
+    Index("idx_mantenimiento_dispositivo_fecha", "id_dispositivo", "fecha_realizado"),
+    Index("idx_mantenimiento_registrante_fecha", "desc_registrante", "fecha_registro"),
 )
 
 

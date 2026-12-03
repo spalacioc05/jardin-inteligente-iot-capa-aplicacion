@@ -84,3 +84,16 @@ class SystemResponse(BaseModel):
     retention_days: int
     persist_interval_s: int
     adapter_kinds: list[AdapterKind]
+
+
+class MaintenanceCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    type: str = Field(min_length=1, max_length=40)
+    detail: str = Field(min_length=1, max_length=1000)
+    component: str | None = Field(default=None, max_length=40)
+    performed_at: datetime | None = None
+
+
+class MaintenanceVoid(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=500)

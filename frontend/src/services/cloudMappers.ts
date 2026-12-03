@@ -2,7 +2,7 @@
  *  Aislado del cliente Supabase para poder probarlo sin red. */
 import type {
   AdapterKind, Command, ConfigState, ConfigValues, Connection, DeviceStatus, DeviceSummary, EventCategory,
-  EventType, GardenEvent, InventoryItem, QualityError, QualityErrorType, Quality, SensorKey, Severity, Telemetry,
+  EventType, GardenEvent, InventoryItem, MaintenanceEntry, QualityError, QualityErrorType, Quality, SensorKey, Severity, Telemetry,
 } from '@/types/api'
 import { reasonLabel } from '@/lib/format'
 
@@ -124,6 +124,19 @@ export function toInventoryItem(r: Row): InventoryItem {
     modelo: (r.desc_modelo as string | null) ?? null, activo: r.es_activo !== false,
     gpio: typeof r.num_gpio === 'number' ? r.num_gpio : null, modo_gpio: (r.cod_modo_gpio as string | null) ?? null,
     funcion: (r.desc_funcion as string | null) ?? null,
+  }
+}
+
+/** Fila de `view_api_mantenimiento` (o del jsonb que devuelven las RPC de alta/anulación). */
+export function toMaintenance(r: Row): MaintenanceEntry {
+  return {
+    id: Number(r.id_mantenimiento), device_id: String(r.cod_dispositivo), simulated: r.es_simulado === true,
+    type: String(r.cod_tipo_mantenimiento), type_label: String(r.desc_tipo_mantenimiento ?? r.cod_tipo_mantenimiento),
+    component: str(r.cod_componente), detail: String(r.desc_detalle ?? ''),
+    performed_at: String(r.fecha_realizado), registered_at: String(r.fecha_registro), registered_by: String(r.desc_registrante ?? ''),
+    voided: r.es_anulado === true, voided_at: str(r.fecha_anulacion),
+    voided_by: null, // la vista de la nube no expone quién anuló; sí queda en la auditoría
+    void_reason: str(r.desc_motivo_anulacion),
   }
 }
 
