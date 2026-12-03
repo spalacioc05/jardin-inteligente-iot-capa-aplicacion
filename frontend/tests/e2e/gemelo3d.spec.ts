@@ -164,8 +164,11 @@ test('carcasas transparentes: se ven y se pueden elegir la ESP32 y la bomba que 
   await expect(viewer.getByTestId('twin3d-label-bomba')).toBeVisible()
   // sin etiquetas el clic llega al lienzo y la carcasa deja pasar el rayo hasta la pieza interior
   await viewer.getByTestId('twin3d-labels').click()
-  await page.waitForTimeout(800)
+  await viewer.locator('canvas').evaluate((canvas) =>
+    (canvas as unknown as { scrollIntoView(o: object): void }).scrollIntoView({ block: 'center' }))
   const p = (await project(page, 'esp32'))!
+  expect(p.y).toBeGreaterThan(0)
+  expect(p.y).toBeLessThan(page.viewportSize()!.height)
   await page.mouse.click(p.x, p.y)
   await expect(viewer).toHaveAttribute('data-selected', 'esp32', { timeout: 10_000 })
   await expect(page.getByTestId('twin-info')).toContainText('ESP32 DevKit')
