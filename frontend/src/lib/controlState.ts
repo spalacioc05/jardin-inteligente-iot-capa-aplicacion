@@ -87,7 +87,7 @@ export const EXTRA_REASON: Record<string, string> = {
   LUZ_YA_ENCENDIDA: 'La luz ya está encendida',
   LUZ_YA_APAGADA: 'La luz ya está apagada',
   BOMBA_APAGADA: 'La bomba no está en marcha',
-  FUENTE_SOLO_LECTURA: 'Esta fuente (USB serial) es de sólo lectura: el firmware no recibe órdenes',
+  FUENTE_SOLO_LECTURA: 'Esta fuente no admite la orden (USB serial de sólo lectura o capacidad no declarada por el firmware)',
 }
 
 // ───────────────────────────── capacidad real del adaptador ─────────────────────────────
@@ -123,11 +123,36 @@ export interface CapabilityView {
   warning: string | null
 }
 
-export function adapterCapabilityView(adapter: AdapterKind, simulated: boolean, serviceKind: 'local' | 'cloud'): CapabilityView {
-  const capability = ADAPTER_CAPABILITIES[adapter] ?? ADAPTER_CAPABILITIES.none
+/** Capacidades REALES negociadas en tiempo de ejecución (USB serial: lo que el firmware declaró en `caps`). */
+export interface RuntimeCapability { readOnly: boolean; commands: CommandKind[] | null }
+
+/** Extrae las capacidades en vivo de la salud del adaptador (`details.protocol.capabilities.cmds`). */
+export function runtimeCapability(health: { read_only?: boolean; details?: Record<string, unknown> | null } | undefined): RuntimeCapability | undefined {
+  if (!health) return undefined
+  const proto = health.details?.protocol as { capabilities?: { cmds?: unknown } | null } | undefined
+  const cmds = proto?.capabilities?.cmds
+  const known: CommandKind[] = ['RIEGO_MANUAL', 'ILUMINACION_MANUAL', 'MODO_BOMBA', 'MODO_ILUMINACION']
+  return { readOnly: health.read_only ?? false, commands: Array.isArray(cmds) ? known.filter((k) => cmds.includes(k)) : null }
+}
+
+export function adapterCapabilityView(adapter: AdapterKind, simulated: boolean, serviceKind: 'local' | 'cloud', runtime?: RuntimeCapability): CapabilityView {
+  let capability = ADAPTER_CAPABILITIES[adapter] ?? ADAPTER_CAPABILITIES.none
+  if (adapter === 'serial_usb' && runtime && !runtime.readOnly && runtime.commands) {
+    // firmware bidireccional + órdenes habilitadas: sólo lo que el firmware declaró
+    const cmds = runtime.commands
+    capability = {
+      ...capability,
+      label: 'USB serial bidireccional',
+      commands: { RIEGO_MANUAL: cmds.includes('RIEGO_MANUAL'), ILUMINACION_MANUAL: cmds.includes('ILUMINACION_MANUAL'), MODO_BOMBA: cmds.includes('MODO_BOMBA'), MODO_ILUMINACION: cmds.includes('MODO_ILUMINACION') },
+      confirmation: 'El firmware confirma cada orden con un acuse correlacionado por UUID tras leer sus salidas; sin acuse la orden caduca.',
+      note: 'Las protecciones del firmware (nivel, suelo, 30 s, reposo) prevalecen sobre cualquier orden. Si se pierde el latido, vuelve solo a automático.',
+    }
+  }
   let warning: string | null = null
   if (simulated) warning = 'Dispositivo SIMULADO: las órdenes no actúan sobre el hardware real.'
-  else if (adapter === 'serial_usb') warning = 'Montaje real conectado por USB en modo de sólo lectura: las órdenes y la configuración remota están deshabilitadas; el firmware decide solo sobre bomba e iluminación.'
+  else if (adapter === 'serial_usb') warning = runtime && !runtime.readOnly
+    ? 'Montaje real por USB con firmware bidireccional: el firmware decide en última instancia; confirme siempre el efecto en el montaje.'
+    : 'Montaje real conectado por USB en modo de sólo lectura: las órdenes y la configuración remota están deshabilitadas; el firmware decide solo sobre bomba e iluminación.'
   else if (adapter === 'none') warning = 'Sin adaptador configurado: no se pueden enviar órdenes.'
   else if (!capability.validatedWithHardware) warning = `Adaptador ${capability.label} sin validación con hardware real documentada: confirme siempre el efecto en el montaje.`
   if (serviceKind === 'cloud' && !simulated) warning = `${warning ?? ''} Modo nube: la orden se registra con caducidad; esta aplicación no la entrega por sí misma al dispositivo.`.trim()

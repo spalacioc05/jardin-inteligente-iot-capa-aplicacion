@@ -148,4 +148,17 @@ describe('ControlPage', () => {
     for (const b of screen.getAllByRole('button', { name: /Regar|Encender|Apagar|Detener/ })) expect(b).toBeDisabled()
     expect(svc.sendCommand).not.toHaveBeenCalled()
   })
+
+  it('USB serial bidireccional: habilita el riego sólo si el firmware lo declaró y las reglas lo permiten', async () => {
+    vi.mocked(svc.getStatus).mockResolvedValue(status({ adapter: 'serial_usb', simulated: false }, dry({ source: 'serial_usb', simulated: false })))
+    vi.mocked(svc.getSystem).mockResolvedValue({
+      adapters: [{ device_id: 'SIM_Jardin_Nodo1', kind: 'serial_usb', simulated: false, state: 'running', connected: true, last_message_at: null, last_error: null, messages_received: 5, invalid_messages: 0, duplicates: 0, reconnects: 0, note: null, read_only: false, details: { protocol: { capabilities: { cmds: ['RIEGO_MANUAL', 'MODO_BOMBA'] } } } }],
+      real_adapter_options: {}, ws_clients: 0, cloud_sync: { enabled: false }, retention_days: 30, persist_interval_s: 10,
+    } as never)
+    renderPage(<ControlPage />)
+    await waitFor(() => expect(screen.getByTestId('adapter-capability')).toHaveAttribute('data-adapter', 'serial_usb'))
+    await waitFor(() => expect(screen.getByTestId('cap-ILUMINACION_MANUAL')).toHaveAttribute('data-supported', 'false'))
+    expect(screen.getByTestId('cap-RIEGO_MANUAL')).toHaveAttribute('data-supported', 'true')
+    await waitFor(() => expect(screen.getByTestId('pump-start')).toBeEnabled())
+  })
 })

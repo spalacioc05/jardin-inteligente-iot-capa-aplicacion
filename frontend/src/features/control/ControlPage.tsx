@@ -17,8 +17,8 @@ import { EmptyState, ErrorState } from '@/components/ui/states'
 import { useAuth } from '@/hooks/useAuth'
 import { isTerminal, useCommandRunner } from '@/hooks/useCommandRunner'
 import { useDevices } from '@/hooks/useDevices'
-import { useCommands, useConfig, useSoilThreshold, useStatus } from '@/hooks/queries'
-import { adapterCapabilityView, controlAvailability, deriveActuatorView, EXTRA_REASON, type ActuatorView, type Phase } from '@/lib/controlState'
+import { useCommands, useConfig, useSoilThreshold, useStatus, useSystem } from '@/hooks/queries'
+import { adapterCapabilityView, controlAvailability, runtimeCapability, deriveActuatorView, EXTRA_REASON, type ActuatorView, type Phase } from '@/lib/controlState'
 import { fmtAgo, fmtDateTime, fmtTime, reasonLabel } from '@/lib/format'
 import { NOMINAL_FLOW_L_PER_H, nominalVolumeL } from '@/lib/analytics/water'
 import { service } from '@/services'
@@ -83,6 +83,7 @@ export default function ControlPage() {
   const id = selected?.id
   const status = useStatus(id)
   const config = useConfig(id)
+  const system = useSystem()
   const threshold = useSoilThreshold(id)
   const history = useCommands(id)
   const { canControl, role } = useAuth()
@@ -108,16 +109,16 @@ export default function ControlPage() {
   const lightMode: Mode | null = t?.modo_iluminacion ?? null
   const disabledReason = !canControl ? 'Su rol (observador) sólo permite consultar.' : !online ? 'El dispositivo está desconectado.' : null
   const simulated = s?.simulated ?? selected.simulated
-  const cap = adapterCapabilityView(s?.adapter ?? selected.adapter, simulated, service.kind)
+  const cap = adapterCapabilityView(s?.adapter ?? selected.adapter, simulated, service.kind, runtimeCapability(system.data?.adapters.find((a) => a.device_id === selected.id)))
   const cmds = history.data?.items ?? []
   const lastAt = s?.last_reference_at ?? s?.last_measurement_at ?? null
   const pumpView = deriveActuatorView('bomba', cmds, t, lastAt, now)
   const lightView = deriveActuatorView('iluminacion', cmds, t, lastAt, now)
-  const readOnly = !cap.supports('RIEGO_MANUAL') && !cap.supports('ILUMINACION_MANUAL') && cap.capability.validatedWithHardware && (s?.adapter ?? selected.adapter) === 'serial_usb'
-  const noSupport = readOnly ? ['FUENTE_SOLO_LECTURA'] : []
-  const pumpAvail = controlAvailability({ canControl, online, blockers: blockers.filter((b) => b !== 'DISPOSITIVO_DESCONECTADO'), extra: noSupport })
-  const lightAvail = controlAvailability({ canControl, online, extra: [...(lightMode === 'AUTO' ? ['LUZ_EN_AUTOMATICO'] : []), ...noSupport] })
-  const stopAvail = controlAvailability({ canControl, online, extra: [...(t?.bomba ? [] : ['BOMBA_APAGADA']), ...noSupport] })
+  // una orden que la fuente no declara (USB serial sin firmware bidireccional, o capacidad ausente) se bloquea y se explica
+  const unsupported = (k: Parameters<typeof cap.supports>[0]) => (cap.supports(k) ? [] : ['FUENTE_SOLO_LECTURA'])
+  const pumpAvail = controlAvailability({ canControl, online, blockers: blockers.filter((b) => b !== 'DISPOSITIVO_DESCONECTADO'), extra: unsupported('RIEGO_MANUAL') })
+  const lightAvail = controlAvailability({ canControl, online, extra: [...(lightMode === 'AUTO' ? ['LUZ_EN_AUTOMATICO'] : []), ...unsupported('ILUMINACION_MANUAL')] })
+  const stopAvail = controlAvailability({ canControl, online, extra: [...(t?.bomba ? [] : ['BOMBA_APAGADA']), ...unsupported('RIEGO_MANUAL')] })
   const pumpModeOk = cap.supports('MODO_BOMBA')
   const lightModeOk = cap.supports('MODO_ILUMINACION')
 
@@ -144,7 +145,7 @@ export default function ControlPage() {
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-sm font-medium text-ink">Modo de operación</span>
-                  <Segmented<Mode> label="Modo de la bomba" value={pumpMode} disabled={!canControl || !online || modeRunner.sending || !pumpModeOk || readOnly}
+                  <Segmented<Mode> label="Modo de la bomba" value={pumpMode} disabled={!canControl || !online || modeRunner.sending || !pumpModeOk}
                     onChange={(m) => modeRunner.run({ comando: 'MODO_BOMBA', estado: m })} options={[{ value: 'AUTO', label: 'Automático' }, { value: 'MANUAL', label: 'Manual' }]} />
                 </div>
                 {pumpMode === null && <p className="text-xs text-ink-2" data-testid="pump-mode-unknown">Modo no reportado por el dispositivo.</p>}
@@ -187,7 +188,7 @@ export default function ControlPage() {
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-sm font-medium text-ink">Modo de operación</span>
-                  <Segmented<Mode> label="Modo de la iluminación" value={lightMode} disabled={!canControl || !online || modeRunner.sending || !lightModeOk || readOnly}
+                  <Segmented<Mode> label="Modo de la iluminación" value={lightMode} disabled={!canControl || !online || modeRunner.sending || !lightModeOk}
                     onChange={(m) => modeRunner.run({ comando: 'MODO_ILUMINACION', estado: m })} options={[{ value: 'AUTO', label: 'Automático' }, { value: 'MANUAL', label: 'Manual' }]} />
                 </div>
                 {lightMode === null && <p className="text-xs text-ink-2" data-testid="light-mode-unknown">Modo no reportado por el dispositivo.</p>}

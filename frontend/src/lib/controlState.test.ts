@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { command, telemetry } from '@/test/fixtures'
-import { adapterCapabilityView, controlAvailability, deriveActuatorView, requestedLabel } from './controlState'
+import { adapterCapabilityView, controlAvailability, deriveActuatorView, requestedLabel, runtimeCapability } from './controlState'
 
 const NOW = Date.parse('2026-12-03T15:00:00Z')
 const cmd = (o = {}) => command({ comando: 'RIEGO_MANUAL', estado_solicitado: 'ON', duracion_s: 10, created_at: '2026-12-03T14:59:50Z', expires_at: '2026-12-03T15:00:10Z', resolved_at: null, state: 'ENVIADO', ...o })
@@ -77,6 +77,18 @@ describe('adapterCapabilityView', () => {
     for (const c of ['RIEGO_MANUAL', 'ILUMINACION_MANUAL', 'MODO_BOMBA', 'MODO_ILUMINACION'] as const) expect(v.supports(c)).toBe(false)
     expect(v.warning).toMatch(/sólo lectura/)
     expect(v.capability.confirmation).toMatch(/no recibe órdenes/)
+  })
+  it('USB serial bidireccional: sólo se habilita lo que el firmware declaró en `caps`', () => {
+    const rt = runtimeCapability({ read_only: false, details: { protocol: { capabilities: { cmds: ['MODO_BOMBA', 'RIEGO_MANUAL'] } } } })
+    const v = adapterCapabilityView('serial_usb', false, 'local', rt)
+    expect(v.supports('RIEGO_MANUAL')).toBe(true)
+    expect(v.supports('MODO_BOMBA')).toBe(true)
+    expect(v.supports('ILUMINACION_MANUAL')).toBe(false)
+    expect(v.capability.confirmation).toMatch(/UUID/)
+  })
+  it('USB serial con órdenes no habilitadas (read_only) sigue siendo de sólo lectura aunque el firmware las declare', () => {
+    const rt = runtimeCapability({ read_only: true, details: { protocol: { capabilities: { cmds: ['RIEGO_MANUAL'] } } } })
+    expect(adapterCapabilityView('serial_usb', false, 'local', rt).supports('RIEGO_MANUAL')).toBe(false)
   })
   it('en modo nube advierte que la app no entrega la orden por sí misma', () => {
     expect(adapterCapabilityView('mqtt', false, 'cloud').warning).toMatch(/Modo nube/)
