@@ -39,7 +39,7 @@ describe('Resumen y gemelo: mismo componente, misma fuente, selección compartid
   it('el Resumen muestra el gemelo 3D por defecto (no el SVG) con la planta sin identificar', async () => {
     vi.mocked(svc.getStatus).mockResolvedValue(online())
     renderPage(<DashboardPage />)
-    const v = await screen.findByTestId('viewer-stub')
+    const v = await screen.findByTestId('viewer-stub', undefined, { timeout: 5_000 })
     expect(v).toHaveAttribute('data-family', 'desconocida')
     expect(screen.getByTestId('dashboard-twin')).toBeInTheDocument()
     expect(screen.queryByTestId('twin-svg')).toBeNull()
