@@ -1,16 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { PLANT_FAMILIES, DEFAULT_PLANT_FAMILY, PLANT_DISCLAIMER, PLANT_FAMILY_LABEL, isPlantFamily, e2ePlantFamilyOverride, useTwinPlantFamily } from '../plantFamily'
+import { PLANT_FAMILIES, DEFAULT_PLANT_FAMILY, PLANT_FAMILY_LABEL, plantFamilyForGroup } from '../plantFamily'
 import { POT } from './layout'
 import { buildPlant } from './plantSpecs'
 
 describe('familias de planta', () => {
-  it('la familia por defecto es «rastrera» y se reconocen las cinco', () => {
-    expect(DEFAULT_PLANT_FAMILY).toBe('rastrera')
+  it('la familia por defecto es «desconocida» y se reconocen las cinco', () => {
+    expect(DEFAULT_PLANT_FAMILY).toBe('desconocida')
     expect([...PLANT_FAMILIES]).toEqual(['rastrera', 'suculenta_roseta', 'suculenta_hoja_gruesa', 'interior', 'desconocida'])
-    expect(isPlantFamily('interior')).toBe(true)
-    expect(isPlantFamily('cactus')).toBe(false)
     for (const f of PLANT_FAMILIES) expect(PLANT_FAMILY_LABEL[f].length).toBeGreaterThan(3)
-    expect(PLANT_DISCLAIMER).toMatch(/estilizada, no una reconstrucción botánica exacta/i)
   })
 
   it('cada familia dibuja un modelo distinto (geometrías de hoja y estructura propias)', () => {
@@ -47,9 +44,10 @@ describe('familias de planta', () => {
     expect(buildPlant('desconocida').leaves).toHaveLength(1)
   })
 
-  it('es determinista y por defecto el gemelo usa «rastrera»', () => {
-    expect(JSON.stringify(buildPlant('rastrera'))).toBe(JSON.stringify(buildPlant('rastrera')))
-    expect(e2ePlantFamilyOverride()).toBeNull()
-    expect(typeof useTwinPlantFamily).toBe('function')
+  it('dibuja la familia asignada y conserva el estado desconocido para grupos sin datos', () => {
+    expect(buildPlant('rastrera')).toEqual(buildPlant('rastrera'))
+    expect(plantFamilyForGroup('suculenta_roseta')).toBe('suculenta_roseta')
+    expect(plantFamilyForGroup(null)).toBe('desconocida')
+    expect(plantFamilyForGroup('otro')).toBe('desconocida')
   })
 })

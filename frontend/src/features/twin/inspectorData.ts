@@ -91,7 +91,7 @@ export const TECH_INFO: Partial<Record<TwinComponentId, string[]>> = {
   caja: ['Caja gris impresa en 3D con tapa. Contiene la ESP32 y el cableado; en las fotografías está abierta.'],
   tanque: ['Caja gris impresa en 3D con tapa; el HC-SR04 va en la tapa y la bomba, dentro.'],
   manguera: ['Manguera transparente: sale del orificio de la tapa del tanque, sube, se curva y pasa por el brazo hasta la matera.'],
-  planta: ['Matera gris con estrías horizontales (impresa en 3D), cónica, sobre la bandeja abierta.', 'Planta rastrera de tallos que suben y se arquean, con hojas pequeñas, carnosas y cóncavas, verdes con matiz morado.', 'Identificación tentativa: Callisia (Tradescantia) navicularis, pendiente de confirmación. No es cactus ni roseta.'],
+  planta: ['Matera gris con estrías horizontales sobre la bandeja abierta.'],
   base: ['Placa gris clara impresa en 3D; bajo las dos cajas traseras, una placa negra más pequeña.'],
   bandeja: ['Bandeja abierta de paredes bajas con un listón interior; el DHT11 se fija a su borde derecho.'],
   columna: ['Columna gris con esquina superior curva que pasa a un brazo horizontal con una ranura longitudinal.'],

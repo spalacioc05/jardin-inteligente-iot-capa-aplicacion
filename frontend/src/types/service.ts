@@ -64,7 +64,7 @@ export interface GardenService {
 
   /** «Mi planta»: dato descriptivo con historial de sólo inserción. No modifica parámetros del hardware ni límites de seguridad. */
   getDevicePlant(deviceId: string): Promise<DevicePlant | null>
-  listDevicePlants(deviceId: string): Promise<DevicePlant[]>
+  listDevicePlants(deviceId: string, page: number, pageSize: number): Promise<Page<DevicePlant>>
   assignDevicePlant(deviceId: string, input: PlantAssignInput): Promise<DevicePlant>
 
   listScenarios(): Promise<Scenario[]>

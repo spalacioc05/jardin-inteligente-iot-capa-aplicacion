@@ -24,7 +24,7 @@ const defaults = (): Impl => ({
   listMaintenanceTypes: async () => [],
   listMaintenance: async () => [],
   getDevicePlant: async () => null,
-  listDevicePlants: async () => [],
+  listDevicePlants: async (_id, page, pageSize) => ({ items: [], total: 0, page, page_size: pageSize }),
   listScenarios: async () => [],
   subscribe: () => () => undefined,
 })

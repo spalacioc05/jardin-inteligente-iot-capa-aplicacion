@@ -9,7 +9,7 @@ import { Vector3 } from 'three'
 import { cn } from '@/lib/cn'
 import { useTheme } from '@/hooks/useTheme'
 import type { TwinComponentId, TwinModel } from '../twinModel'
-import { CURRENT_PLANT_NOTE, DEFAULT_PLANT_FAMILY, PLANT_DISCLAIMER, PLANT_FAMILY_LABEL, type PlantFamily } from '../plantFamily'
+import { DEFAULT_PLANT_FAMILY, PLANT_DISCLAIMER, PLANT_FAMILY_LABEL, type PlantFamily } from '../plantFamily'
 import { deriveVisuals, twinDataAttributes } from '../twinVisuals'
 import { useFullscreen } from '../useFullscreen'
 import { DEFAULT_VIEW, VIEW_IDS, VIEW_LABEL, VIEWS, type ViewId } from './cameraViews'
@@ -31,7 +31,7 @@ export interface DigitalTwin3DViewerProps {
   onContextLost?: () => void
   /** Se invoca tras el primer fotograma. */
   onReady?: () => void
-  /** Familia de la planta que se dibuja (por defecto, la rastrera actual). Ver `plantFamily.ts`. */
+  /** Familia de la planta que se dibuja. Ver `plantFamily.ts`. */
   plantFamily?: PlantFamily
   /** Cambia en cada selección externa (tarjeta, lista…): re-enfoca la cámara aunque la pieza ya estuviera seleccionada. */
   focusNonce?: number
@@ -144,7 +144,7 @@ export default function TwinViewer3D({ model, selected, onSelect, simulatedLabel
 
   // gancho de prueba determinista: solo en desarrollo o con la marca explícita de pruebas (nunca en producción por defecto)
   useEffect(() => {
-    const enabled = import.meta.env.DEV || localStorage.getItem('jardin.e2e') === '1'
+    const enabled = import.meta.env.DEV || import.meta.env.VITE_E2E === 'true'
     if (!enabled) return
     const api = {
       select, setView: goView, setExploded, setGhost, setLabels, reset,
@@ -282,7 +282,6 @@ export default function TwinViewer3D({ model, selected, onSelect, simulatedLabel
       </div>
       <p data-testid="twin3d-plant-note" className="border-t border-line bg-surface-2/50 px-3 py-1.5 text-[11px] leading-snug text-ink-2">
         <strong className="font-semibold text-ink">{PLANT_FAMILY_LABEL[plantFamily]}.</strong> {PLANT_DISCLAIMER}
-        {plantFamily === 'rastrera' && <> {CURRENT_PLANT_NOTE}</>}
         {' '}Posiciones aproximadas: LDR, iluminación, matera, bomba, ESP32 y DHT11.
       </p>
     </div>

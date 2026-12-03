@@ -47,21 +47,24 @@ export function gardenHealth(connection: string, t: Telemetry | null, soilThresh
   title: string
   reasons: string[]
 } {
-  if (connection === 'OFFLINE') return { level: 'offline', title: 'Dispositivo desconectado', reasons: ['No se reciben datos nuevos. Se muestra el último estado conocido.'] }
+  if (connection === 'OFFLINE') return { level: 'offline', title: 'Dispositivo desconectado', reasons: ['Las tarjetas en vivo quedan sin lectura hasta que se restablezca el enlace.'] }
   if (!t) return { level: 'unknown', title: 'Esperando datos', reasons: ['Aún no hay telemetría de este dispositivo.'] }
   const tank = classifyDistance(t.distancia_tanque_cm)
   if (tank === 'EMERGENCIA' || tank === 'INVALIDA') {
     return {
       level: 'emergency',
       title: 'Emergencia del tanque',
-      reasons: [tank === 'INVALIDA' ? 'El ultrasónico no entrega una lectura válida.' : 'Distancia al agua superior a 5 cm.', 'Bomba bloqueada · alarma sonora activa.'],
+      reasons: [tank === 'INVALIDA' ? 'El ultrasónico no entrega una lectura válida.' : 'Distancia al agua superior a 5 cm.', ...(t.buzzer ? ['Alarma sonora reportada activa.'] : [])],
     }
   }
   const reasons: string[] = []
-  if (tank === 'ADVERTENCIA') reasons.push('Nivel del tanque bajo (4–5 cm): bomba bloqueada.')
+  if (tank === 'ADVERTENCIA') reasons.push('Nivel del tanque bajo (4–5 cm).')
   const bad = (Object.entries(t.calidad) as [string, string][]).filter(([, q]) => q !== 'OK')
   if (bad.length) reasons.push(`${bad.length} sensor(es) sin lectura válida.`)
   if (soilThreshold !== null && t.humedad_suelo !== null && t.humedad_suelo < soilThreshold) reasons.push('Suelo por debajo del umbral de humedad.')
   if (reasons.length) return { level: 'attention', title: 'Requiere atención', reasons }
-  return { level: 'healthy', title: 'Jardín en buen estado', reasons: ['Sensores válidos y tanque en nivel seguro.'] }
+  if ([t.humedad_suelo, t.iluminacion_pct, t.temperatura_ambiente, t.humedad_ambiente].some((value) => value === null)) {
+    return { level: 'attention', title: 'Lecturas incompletas', reasons: ['Hay sensores sin datos vigentes.'] }
+  }
+  return { level: 'healthy', title: 'Sensores dentro de las reglas evaluadas', reasons: ['Lecturas disponibles y distancia al agua en zona segura.'] }
 }

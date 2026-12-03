@@ -142,7 +142,7 @@ export function buildTwinModel(status: DeviceStatus | undefined, inventory: Inve
   const dhtState = sensorState(t?.temperatura_ambiente, t?.humedad_ambiente)
   const ldrState = sensorState(t?.iluminacion_pct)
   const components = {
-    planta: mk({ id: 'planta', name: 'Matera gris y planta (identificación tentativa)', role: 'Matera gris con estrías horizontales y una planta rastrera de tallos con hojas pequeñas, carnosas y curvadas, verdes y moradas. Identificación tentativa: Callisia (Tradescantia) navicularis, pendiente de confirmación.', state: 'desconocido', summary: 'Sin telemetría propia', passive: true,
+    planta: mk({ id: 'planta', name: 'Matera y planta', role: 'Matera gris estriada que contiene el sustrato y la planta.', state: 'desconocido', summary: 'Sin telemetría propia', passive: true,
       note: 'Representación estilizada, no una reconstrucción botánica exacta. La humedad del suelo es un indicador relativo del sensor, no una evaluación de la planta (ni de su salud ni de su crecimiento). La posición de la matera es aproximada.', approximate: true }),
     sustrato: mk({ id: 'sustrato', name: 'Sensor de humedad del suelo (resistivo)', role: 'Mide la humedad relativa del sustrato a partir de un ADC de 12 bits.', state: soilState, origin: originOf('reported', t?.humedad_suelo != null),
       summary: live ? `Humedad relativa: ${val(t?.humedad_suelo, '%') ?? ''}` : `Desconocido · ${unknownTxt}`, value: val(t?.humedad_suelo, '%'), quality: q('suelo'), gpio: gpioOf('sensor', 'suelo'),

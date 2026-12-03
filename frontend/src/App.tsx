@@ -20,6 +20,7 @@ const ConfigurationPage = lazy(() => import('@/features/configuration/Configurat
 const HistoryPage = lazy(() => import('@/features/history/HistoryPage'))
 const AlertsPage = lazy(() => import('@/features/alerts/AlertsPage'))
 const DevicesPage = lazy(() => import('@/features/devices/DevicesPage'))
+const PlantsPage = lazy(() => import('@/features/plants/PlantsPage'))
 const TwinPage = lazy(() => import('@/features/twin/TwinPage'))
 const IntelligencePage = lazy(() => import('@/features/intelligence/IntelligencePage'))
 const DiagnosticsPage = lazy(() => import('@/features/diagnostics/DiagnosticsPage'))
@@ -48,6 +49,7 @@ export const routes = [
     element: <AppLayout />,
     children: [
       { index: true, element: <DashboardPage /> },
+      { path: 'mi-planta', element: lazyEl(<PlantsPage />) },
       { path: 'gemelo', element: lazyEl(<TwinPage />) },
       { path: 'inteligencia', element: lazyEl(<IntelligencePage />) },
       { path: 'linea-de-tiempo', element: lazyEl(<TimelinePage />) },

@@ -81,7 +81,7 @@ test('Análisis de riego y Sostenibilidad: ciclos reales del simulador con agua 
   await expect(page.getByTestId('cycle-table')).toBeVisible()
   await expect(page.getByText(/Resolución:/)).toBeVisible()
   await expect(page.getByText(/nominal \(240 L\/h\)/)).toBeVisible()
-  await page.screenshot({ path: '../docs/capturas/riego-con-ciclos-escritorio-light.png', fullPage: true })
+  await page.screenshot({ path: `${process.env.E2E_CAPTURAS_DIR ?? '../docs/capturas'}/riego-con-ciclos-escritorio-light.png`, fullPage: true })
 
   await page.goto('/sostenibilidad')
   await expect(page.getByRole('heading', { name: /Sostenibilidad/ }).first()).toBeVisible()
@@ -93,7 +93,7 @@ test('Análisis de riego y Sostenibilidad: ciclos reales del simulador con agua 
   await expect(limits).toContainText('SIMULADOS')
   await expect(limits).toContainText('No se afirma ahorro')
   await expect(page.getByTestId('weekly-table')).toBeVisible()
-  await page.screenshot({ path: '../docs/capturas/sostenibilidad-con-ciclos-escritorio-light.png', fullPage: true })
+  await page.screenshot({ path: `${process.env.E2E_CAPTURAS_DIR ?? '../docs/capturas'}/sostenibilidad-con-ciclos-escritorio-light.png`, fullPage: true })
 })
 
 test('Control manual: solicitado frente a reportado, motivos de bloqueo, confirmación y capacidad del adaptador', async ({ page, request }) => {

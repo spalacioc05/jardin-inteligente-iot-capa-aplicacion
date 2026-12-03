@@ -39,11 +39,12 @@ function fail(error: { code?: string; message?: string } | null): never {
   const msg = error?.message ?? 'Error de Supabase'
   const map: Record<string, [number, string]> = {
     '28000': [401, 'UNAUTHORIZED'], '42501': [403, 'FORBIDDEN'], P0404: [404, 'DEVICE_NOT_FOUND'],
-    P0422: [422, 'VALIDATION_ERROR'], P0409: [409, 'CONFIG_VERSION_CONFLICT'], P0429: [429, 'RATE_LIMITED'],
+    P0412: [409, 'DEVICE_READ_ONLY'], P0422: [422, 'VALIDATION_ERROR'], P0409: [409, 'CONFIG_VERSION_CONFLICT'], P0429: [429, 'RATE_LIMITED'],
   }
   const [status, code] = map[error?.code ?? ''] ?? [500, 'CLOUD_ERROR']
   const friendly: Record<string, string> = {
     FORBIDDEN: 'Su rol no permite esta operación.',
+    DEVICE_READ_ONLY: 'El adaptador USB no ofrece esta capacidad en este momento.',
     CONFIG_VERSION_CONFLICT: 'La configuración cambió desde que la abrió. Recargue e intente de nuevo.',
     RATE_LIMITED: 'Demasiadas solicitudes: espere antes de reintentar.',
     DEVICE_NOT_FOUND: 'Dispositivo no encontrado o sin acceso.',
@@ -179,9 +180,6 @@ export const cloudService: GardenService = {
     const sb = getClient()
     const series = await Promise.all(VARIABLE_KEYS.map((v) => cloudService.getSeries(key, v, { from, to, maxPoints: 200 })))
     const variables = {} as Summary['variables']
-    let rows = 0
-    let first: string | null = null
-    let last: string | null = null
     series.forEach((s, i) => {
       const pts = s.points.filter((p) => p.avg !== null)
       const n = pts.reduce((a, p) => a + p.count, 0)
@@ -191,12 +189,15 @@ export const cloudService: GardenService = {
         min: pts.length ? Math.min(...pts.map((p) => p.min ?? Infinity)) : null,
         max: pts.length ? Math.max(...pts.map((p) => p.max ?? -Infinity)) : null,
       }
-      rows = Math.max(rows, n)
-      if (pts.length) {
-        first = !first || pts[0]!.t < first ? pts[0]!.t : first
-        last = !last || pts[pts.length - 1]!.t > last ? pts[pts.length - 1]!.t : last
-      }
     })
+    const samples = (count?: 'exact') => sb.from('view_api_telemetria').select('fecha_referencia', { count })
+      .eq('cod_dispositivo', key).gte('fecha_referencia', from).lte('fecha_referencia', to)
+    const [oldest, newest] = await Promise.all([
+      samples('exact').order('fecha_referencia', { ascending: true }).limit(1),
+      samples().order('fecha_referencia', { ascending: false }).limit(1),
+    ])
+    if (oldest.error) fail(oldest.error)
+    if (newest.error) fail(newest.error)
     const usage = await must<Row[]>(sb.rpc('fn_uso_bomba', { p_cod_dispositivo: key, p_desde: from, p_hasta: to }))
     const u = usage?.[0] ?? { num_ciclos: 0, num_segundos_activa: 0 }
     const count = async (tipo: string) => {
@@ -205,16 +206,22 @@ export const cloudService: GardenService = {
       if (error) fail(error)
       return c ?? 0
     }
-    const [emerg, fail_, rej] = await Promise.all([count('TANK_EMERGENCY'), count('SENSOR_FAILURE'), count('COMMAND_REJECTED')])
+    const types = ['TANK_EMERGENCY', 'SENSOR_FAILURE', 'COMMAND_REJECTED', 'SAFETY_BLOCK'] as const
+    const byType = Object.fromEntries(await Promise.all(types.map(async (type) => [type, await count(type)])))
     const secs = Number(u.num_segundos_activa ?? 0)
     return {
-      device_id: key, from, to, rows, first_at: first, last_at: last, variables,
+      device_id: key, from, to, rows: oldest.count ?? 0, variables,
+      first_at: oldest.data?.[0]?.fecha_referencia ?? null, last_at: newest.data?.[0]?.fecha_referencia ?? null,
       pump: {
         cycles: Number(u.num_ciclos ?? 0), active_seconds: secs,
         estimated_water_l: Math.round(((secs * 240) / 3600) * 100) / 100, is_estimate: true,
         note: 'Estimación a partir del caudal nominal (240 L/h) y la duración derivada de marcas de tiempo. No existe caudalímetro: no es una medición.',
       },
-      events: { by_type: {}, tank_emergencies: emerg, sensor_failures: fail_, rejected_commands: rej },
+      events: {
+        by_type: byType, tank_emergencies: byType.TANK_EMERGENCY ?? 0,
+        sensor_failures: byType.SENSOR_FAILURE ?? 0,
+        rejected_commands: (byType.COMMAND_REJECTED ?? 0) + (byType.SAFETY_BLOCK ?? 0),
+      },
     }
   },
 
@@ -292,14 +299,21 @@ export const cloudService: GardenService = {
 
   async getSystem(): Promise<SystemInfo> {
     const devs = await cloudService.listDevices()
+    const caps = devs.some((d) => d.adapter === 'serial_usb')
+      ? (await getClient().from('view_api_capacidad_comando_serial').select('cod_dispositivo, cod_tipo_comando')).data ?? []
+      : []
     const newest = devs.map((d) => d.last_seen_at).filter(Boolean).sort().pop() ?? null
     return {
-      adapters: devs.map((d) => ({
+      adapters: devs.map((d) => {
+        const cmds = caps.filter((c) => c.cod_dispositivo === d.id).map((c) => c.cod_tipo_comando)
+        return {
         device_id: d.id, kind: d.adapter, simulated: d.simulated, state: 'running' as const,
         connected: d.connection === 'ONLINE', last_message_at: d.last_seen_at, last_error: null,
         messages_received: null, invalid_messages: null, duplicates: null, reconnects: null,
-        note: 'Estado inferido desde Supabase (view_api_estado_actual); el puente local gestiona el adaptador.',
-      })),
+          note: 'Estado leído desde Supabase y actualizado por el puente local.',
+          ...(d.adapter === 'serial_usb' ? { read_only: cmds.length === 0, details: { protocol: { capabilities: { cmds } } } } : {}),
+        }
+      }),
       real_adapter_options: {},
       ws_clients: 0,
       cloud_sync: { enabled: true, online: newest ? Date.now() - new Date(newest).getTime() < 45_000 : false, last_success_at: newest },
@@ -378,12 +392,15 @@ export const cloudService: GardenService = {
     )
     return rows[0] ? toDevicePlant(rows[0]) : null
   },
-  async listDevicePlants(key): Promise<DevicePlant[]> {
-    const rows = await plantsMissing(() =>
-      must<Row[]>(getClient().from('view_api_planta_dispositivo').select('*').eq('cod_dispositivo', key)
-        .order('num_version', { ascending: false }).limit(200)),
-    )
-    return rows.map(toDevicePlant)
+  async listDevicePlants(key, page, pageSize): Promise<Page<DevicePlant>> {
+    return plantsMissing(async () => {
+      const lo = (page - 1) * pageSize
+      const { data, count, error } = await getClient().from('view_api_planta_dispositivo')
+        .select('*', { count: 'exact' }).eq('cod_dispositivo', key)
+        .order('num_version', { ascending: false }).range(lo, lo + pageSize - 1)
+      if (error) fail(error)
+      return { items: (data ?? []).map(toDevicePlant), total: count ?? 0, page, page_size: pageSize }
+    })
   },
   async assignDevicePlant(key, input: PlantAssignInput): Promise<DevicePlant> {
     const row = await plantsMissing(() =>

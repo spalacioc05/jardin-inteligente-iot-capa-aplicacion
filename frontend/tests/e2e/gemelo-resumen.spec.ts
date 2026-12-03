@@ -30,8 +30,8 @@ async function settle(page: Page) {
 async function openSummary(page: Page) {
   await page.goto('/')
   const viewer = page.getByTestId('dashboard-twin').getByTestId('twin3d')
-  await expect(viewer).toHaveAttribute('data-ready', 'true', { timeout: 60_000 })
   await viewer.locator('canvas').evaluate((c) => (c as unknown as { scrollIntoView(o: object): void }).scrollIntoView({ block: 'center' }))
+  await expect(viewer).toHaveAttribute('data-ready', 'true', { timeout: 60_000 })
   return viewer
 }
 
@@ -40,9 +40,9 @@ test('el Resumen muestra el gemelo 3D (no el SVG) y se puede rotar, acercar y se
   const viewer = await openSummary(page)
   await expect(page.getByTestId('twin-svg')).toHaveCount(0)
   await expect(page.getByTestId('twin-workspace')).toHaveAttribute('data-variant', 'dashboard')
-  await expect(viewer).toHaveAttribute('data-plant-family', 'rastrera')
-  await expect(viewer.getByTestId('twin3d-plant-note')).toContainText('dentificación tentativa')
-  await expect(viewer.getByTestId('twin3d-plant-note')).toContainText('estilizada, no una reconstrucción botánica exacta')
+  await expect(viewer).toHaveAttribute('data-plant-family', 'desconocida')
+  await expect(viewer.getByTestId('twin3d-plant-note')).toContainText('Sin grupo botánico registrado')
+  await expect(viewer.getByTestId('twin3d-plant-note')).toContainText('Representación estilizada')
   await expect(viewer).toHaveAttribute('data-live', 'true', { timeout: 20_000 })
   await expect(viewer.getByTestId('twin3d-live')).toBeVisible()
   await viewer.getByTestId('twin3d-labels').click() // sin etiquetas el arrastre llega al lienzo

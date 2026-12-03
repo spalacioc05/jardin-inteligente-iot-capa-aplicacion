@@ -42,6 +42,11 @@ export function Scene({ model, selected, hovered, onSelect, onHover, exploded, g
   const ghostRef = useRef(0)
   const vis = useMemo(() => deriveVisuals(model), [model])
   const invalidate = useThree((s) => s.invalidate)
+  const canvas = useThree((s) => s.gl.domElement)
+  useEffect(() => {
+    // OrbitControls fija touch-action al conectarse, aunque esté deshabilitado.
+    canvas.style.touchAction = interactive ? 'none' : 'pan-y'
+  }, [canvas, interactive])
 
   const reduceMotion = useMemo(() => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches, [])
   const ctx: SceneCtx = { model, vis, mats, selected, hovered, onSelect, onHover, explodeRef, ghostRef, ghost, labels, dark, plantFamily, reduceMotion }

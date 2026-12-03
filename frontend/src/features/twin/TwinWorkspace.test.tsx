@@ -36,11 +36,11 @@ const online = (t: Parameters<typeof telemetry>[0] = {}, over: Partial<DeviceSta
 describe('Resumen y gemelo: mismo componente, misma fuente, selección compartida', () => {
   beforeEach(() => { resetFakeService(); resetTwinSelection(); localStorage.clear(); probe.mounts = 0; probe.unmounts = 0; probe.renders = 0; probe.canvas = []; probe.camera = [] })
 
-  it('el Resumen muestra el gemelo 3D por defecto (no el SVG) con la planta rastrera', async () => {
+  it('el Resumen muestra el gemelo 3D por defecto (no el SVG) con la planta sin identificar', async () => {
     vi.mocked(svc.getStatus).mockResolvedValue(online())
     renderPage(<DashboardPage />)
     const v = await screen.findByTestId('viewer-stub')
-    expect(v).toHaveAttribute('data-family', 'rastrera')
+    expect(v).toHaveAttribute('data-family', 'desconocida')
     expect(screen.getByTestId('dashboard-twin')).toBeInTheDocument()
     expect(screen.queryByTestId('twin-svg')).toBeNull()
     expect(screen.getByTestId('twin-workspace')).toHaveAttribute('data-variant', 'dashboard')
@@ -149,14 +149,14 @@ describe('Resumen y gemelo: mismo componente, misma fuente, selección compartid
     expect(within(a).getByRole('link', { name: 'Ir al control manual' })).toHaveAttribute('href', '/control')
   })
 
-  it('la ficha de la planta lleva el aviso de representación estilizada e identificación tentativa', async () => {
+  it('la ficha de la planta lleva el aviso de representación estilizada y el grupo desconocido', async () => {
     vi.mocked(svc.getStatus).mockResolvedValue(online())
     renderPage(<TwinPage />)
     await screen.findByTestId('viewer-stub')
-    fireEvent.click(within(screen.getByTestId('twin-list')).getByRole('button', { name: /Matera gris y planta/ }))
+    fireEvent.click(within(screen.getByTestId('twin-list')).getByRole('button', { name: /Matera y planta/ }))
     const info = screen.getByTestId('twin-info')
-    expect(within(info).getByTestId('twin-plant-disclaimer')).toHaveTextContent(/estilizada, no una reconstrucción botánica exacta/i)
-    expect(within(info).getByText('Identificación tentativa')).toBeInTheDocument()
+    expect(within(info).getByTestId('twin-plant-disclaimer')).toHaveTextContent(/representación estilizada/i)
+    expect(within(info).getByTestId('twin-plant-disclaimer')).toHaveTextContent('Sin grupo botánico registrado')
   })
 
   it('el desconectado se rotula DESCONECTADO (con texto) y no «apagado»', async () => {

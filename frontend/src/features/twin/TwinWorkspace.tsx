@@ -12,7 +12,8 @@ import { ComponentInspector } from './ComponentInspector'
 import { DigitalTwin } from './DigitalTwin'
 import { DigitalTwin3D } from './DigitalTwin3D'
 import { OriginLegend } from './OriginLegend'
-import { DEFAULT_PLANT_FAMILY, type PlantFamily } from './plantFamily'
+import { identificationLabel, plantName, useDevicePlant } from '@/features/plants/usePlant'
+import { plantFamilyForGroup } from './plantFamily'
 import { COMPONENT_ORDER } from './twinLinks'
 import type { TwinOrigin } from './twinModel'
 import { useTwinSelection } from './twinSelection'
@@ -25,12 +26,12 @@ const readMode = (): ViewMode => (localStorage.getItem(VIEW_KEY) === '2d' ? '2d'
 interface Props {
   deviceId: string
   variant: 'dashboard' | 'page'
-  /** Familia de la planta dibujada. Punto de integración con el módulo de plantas (ver `plantFamily.ts`). */
-  plantFamily?: PlantFamily
 }
 
-export function TwinWorkspace({ deviceId, variant, plantFamily = DEFAULT_PLANT_FAMILY }: Props) {
+export function TwinWorkspace({ deviceId, variant }: Props) {
   const { model, status, inventory } = useTwinModel(deviceId)
+  const plant = useDevicePlant(deviceId)
+  const plantFamily = plantFamilyForGroup(plant.data?.group)
   const { selected, nonce, select } = useTwinSelection()
   const [mode, setMode] = useState<ViewMode>(readMode)
   const changeMode = (m: ViewMode) => { setMode(m); localStorage.setItem(VIEW_KEY, m) }
@@ -51,9 +52,16 @@ export function TwinWorkspace({ deviceId, variant, plantFamily = DEFAULT_PLANT_F
           <div className={simulated ? 'rounded-xl ring-1 ring-sim/40' : undefined} data-testid="twin-viewport" data-mode={mode}>
             {mode === '3d'
               ? <DigitalTwin3D model={model} selected={selected} onSelect={(id) => select(id, 'modelo')} focusNonce={nonce} plantFamily={plantFamily} compact={!page} />
-              : <DigitalTwin model={model} selected={selected} onSelect={(id) => select(id, 'modelo')} />}
+              : <DigitalTwin model={model} plantFamily={plantFamily} selected={selected} onSelect={(id) => select(id, 'modelo')} />}
           </div>
           <div className="mt-3 space-y-2">
+            <div className="flex items-center justify-between gap-2 rounded-lg bg-surface-2 px-3 py-1.5" data-testid="twin-current-plant">
+              <p className="min-w-0 break-words text-sm text-ink">
+                {plant.data ? <>{plantName(plant.data)} <span className="text-xs text-ink-2">· {identificationLabel[plant.data.identification_state]}</span></>
+                  : plant.isPending ? 'Consultando planta…' : plant.error ? 'Planta no disponible' : 'Sin planta asignada'}
+              </p>
+              <LinkButton to="/mi-planta" size="sm" variant="ghost">Mi planta</LinkButton>
+            </div>
             <OriginLegend present={present} />
             <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-2" aria-label="Leyenda">
               <li>Atenuado con trama: dato desconocido o dispositivo desconectado (no es «apagado»)</li>
@@ -73,7 +81,7 @@ export function TwinWorkspace({ deviceId, variant, plantFamily = DEFAULT_PLANT_F
           <CardHeader title="Inspección" subtitle="Ficha del componente seleccionado"
             action={!page ? <LinkButton variant="ghost" size="sm" to="/gemelo">Abrir gemelo</LinkButton> : undefined} />
           <CardBody>
-            <ComponentInspector deviceId={deviceId} id={selected} model={model} status={status.data} inventory={inventory.data} conceptual={mode === '3d'} plantFamily={plantFamily} />
+            <ComponentInspector deviceId={deviceId} id={selected} model={model} status={status.data} inventory={inventory.data} conceptual={mode === '3d'} plantFamily={plantFamily} plant={plant.data} />
           </CardBody>
         </Card>
         <Card>

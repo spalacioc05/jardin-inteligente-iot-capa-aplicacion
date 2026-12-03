@@ -16,6 +16,7 @@ import { EmptyState, ErrorState } from '@/components/ui/states'
 import { cn } from '@/lib/cn'
 import { ADAPTER_LABEL, fmtAgo, fmtDateTime, fmtNumber, greeting, reasonLabel, VARIABLE_KEYS, VARIABLES } from '@/lib/format'
 import { gardenHealth, pumpBlockers } from '@/lib/rules'
+import { adapterCapabilityView, runtimeCapability } from '@/lib/controlState'
 import { useAuth } from '@/hooks/useAuth'
 import { useCommandRunner } from '@/hooks/useCommandRunner'
 import { useDevices } from '@/hooks/useDevices'
@@ -25,7 +26,6 @@ import { useToast } from '@/hooks/useToast'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { OperationsPanel } from './OperationsPanel'
 import { TwinWorkspace } from '@/features/twin/TwinWorkspace'
-import { useTwinPlantFamily } from '@/features/twin/plantFamily'
 import { ACTUATOR_COMPONENT, isCardCurrent, VARIABLE_COMPONENT } from '@/features/twin/twinLinks'
 import { useTwinSelection } from '@/features/twin/twinSelection'
 import { errorMessage } from '@/services/http'
@@ -49,12 +49,12 @@ export function DashboardPage() {
   const events = useEvents({ deviceId: id, pageSize: 6 }, !!id)
   const critical = useEvents({ deviceId: id, severities: ['critical', 'warning'], pageSize: 1 }, !!id)
   const system = useSystem()
-  const { canControl } = useAuth()
+  const { canControl: roleCanControl } = useAuth()
+  const canControl = selected?.role ? selected.role !== 'viewer' : roleCanControl
   const runner = useCommandRunner(id)
   const { toast } = useToast()
   const qc = useQueryClient()
   const { selected: twinSel, nonce: twinNonce, source: twinSource, select: selectTwin } = useTwinSelection()
-  const plantFamily = useTwinPlantFamily()
   const twinRef = useRef<HTMLElement>(null)
   // al elegir una tarjeta, el gemelo (más arriba) se acerca a la vista sólo si no se está viendo
   useEffect(() => {
@@ -65,9 +65,13 @@ export function DashboardPage() {
   }, [twinNonce, twinSource])
 
   const s = status.data
-  const t = s?.telemetry ?? null
-  const online = s?.connection === 'ONLINE'
-  const health = gardenHealth(s?.connection ?? 'UNKNOWN', t, threshold)
+  const online = s?.connection === 'ONLINE' && !s.stale
+  const t = online ? s.telemetry : null
+  const pumpControls = selected && adapterCapabilityView(
+    s?.adapter ?? selected.adapter, selected.simulated, service.kind,
+    runtimeCapability(system.data?.adapters.find((adapter) => adapter.device_id === id)),
+  ).supports('RIEGO_MANUAL')
+  const health = gardenHealth(s?.stale ? 'OFFLINE' : s?.connection ?? 'UNKNOWN', t, threshold)
   const H = HEALTH_STYLE[health.level]
   const HealthIcon = H.icon
 
@@ -107,6 +111,15 @@ export function DashboardPage() {
         }
       />
 
+      {/* Gemelo digital: representación principal (3D interactivo; SVG sólo como alternativa automática) */}
+      <section ref={twinRef} aria-label="Gemelo digital" className="scroll-mt-20 space-y-3" data-testid="dashboard-twin">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-base font-semibold text-ink"><Boxes className="size-4 text-brand" aria-hidden />Gemelo digital</h2>
+          <p className="text-xs text-ink-2">Toque una tarjeta o una pieza: se enfoca en el modelo y abre su ficha. Muestra únicamente lo reportado por el dispositivo.</p>
+        </div>
+        {id ? <TwinWorkspace deviceId={id} variant="dashboard" /> : <Skeleton className="h-[28rem] w-full" />}
+      </section>
+
       {/* Estado general + conectividad */}
       <section aria-label="Estado general" className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
         <Card className={cn('jd-enter flex flex-col gap-4 border p-5 sm:flex-row sm:items-center', H.ring)} data-testid="garden-health" data-level={health.level}>
@@ -139,15 +152,6 @@ export function DashboardPage() {
         </Card>
       </section>
 
-      {/* Gemelo digital: representación principal (3D interactivo; SVG sólo como alternativa automática) */}
-      <section ref={twinRef} aria-label="Gemelo digital" className="scroll-mt-20 space-y-3" data-testid="dashboard-twin">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="flex items-center gap-2 text-base font-semibold text-ink"><Boxes className="size-4 text-brand" aria-hidden />Gemelo digital</h2>
-          <p className="text-xs text-ink-2">Toque una tarjeta o una pieza: se enfoca en el modelo y abre su ficha. Muestra únicamente lo reportado por el dispositivo.</p>
-        </div>
-        {id ? <TwinWorkspace deviceId={id} variant="dashboard" plantFamily={plantFamily} /> : <Skeleton className="h-[28rem] w-full" />}
-      </section>
-
       {/* Cinco variables medidas */}
       <section aria-label="Variables medidas" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         {VARIABLE_KEYS.map((k) => (
@@ -159,7 +163,7 @@ export function DashboardPage() {
       {/* Actuadores */}
       <section aria-label="Actuadores" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <ActuatorCard testId="card-pump" onSelect={() => selectTwin(ACTUATOR_COMPONENT.bomba, 'tarjeta')} current={isCardCurrent(twinSel, 'bomba')} icon={<Droplets className="size-[18px]" />} title="Bomba de riego" tone="water" on={t ? t.bomba : null} onLabel="Regando" offLabel="Apagada" mode={t?.modo_bomba} loading={loading}
-          detail={t?.bomba ? 'Bomba sumergible de 12 V en marcha.' : t?.bloqueo_tiempo ? 'Reposo obligatorio tras la última parada.' : lockouts.length ? <span>Bloqueada: {lockouts.map(reasonLabel).join(' · ')}</span> : 'Lista: se activa si el suelo está seco.'} />
+          detail={t?.bomba ? 'Bomba sumergible de 12 V en marcha.' : t?.bloqueo_tiempo ? 'Bloqueo por tiempo reportado.' : t && lockouts.length ? <span>Según las lecturas: {lockouts.map(reasonLabel).join(' · ')}</span> : undefined} />
         <ActuatorCard testId="card-light" onSelect={() => selectTwin(ACTUATOR_COMPONENT.iluminacion, 'tarjeta')} current={isCardCurrent(twinSel, 'iluminacion')} icon={<Lightbulb className="size-[18px]" />} title="Iluminación" tone="light" on={t ? t.iluminacion : null} onLabel="Encendida" offLabel="Apagada" mode={t?.modo_iluminacion} loading={loading}
           detail="Independiente del indicador del tanque." />
         <ActuatorCard testId="card-alarm" onSelect={() => selectTwin(ACTUATOR_COMPONENT.alarma, 'tarjeta')} current={isCardCurrent(twinSel, 'alarma')} icon={<Siren className="size-[18px]" />} title="Alarma sonora" tone="danger" on={t ? t.buzzer : null} onLabel="Sonando" offLabel="Silenciada" loading={loading} pulse
@@ -218,9 +222,8 @@ export function DashboardPage() {
               {critical.isLoading ? <Skeleton className="h-12 w-full" /> : (
                 <>
                   <div className="flex items-center justify-between rounded-xl bg-surface-2 px-3 py-2 text-sm"><span className="text-ink-2">Alertas e incidencias registradas</span><strong className="tabular text-ink">{critical.data ? critical.data.total : 'N/D'}</strong></div>
-                  {health.level === 'emergency' && <p className="flex items-center gap-2 rounded-xl bg-danger-soft px-3 py-2 text-sm text-danger"><AlertOctagon className="size-4 shrink-0" aria-hidden />Emergencia activa: la bomba está bloqueada.</p>}
+                  {health.level === 'emergency' && <p className="flex items-center gap-2 rounded-xl bg-danger-soft px-3 py-2 text-sm text-danger"><AlertOctagon className="size-4 shrink-0" aria-hidden />{health.reasons[0]}</p>}
                   {health.level === 'attention' && <p className="flex items-center gap-2 rounded-xl bg-warn-soft px-3 py-2 text-sm text-warn"><TriangleAlert className="size-4 shrink-0" aria-hidden />{health.reasons[0]}</p>}
-                  {(health.level === 'healthy') && <p className="flex items-center gap-2 rounded-xl bg-ok-soft px-3 py-2 text-sm text-brand"><ShieldCheck className="size-4 shrink-0" aria-hidden />Sin alertas activas.</p>}
                 </>
               )}
             </CardBody>
@@ -229,13 +232,13 @@ export function DashboardPage() {
             <CardHeader icon={<Zap className="size-4" />} title="Acciones rápidas" />
             <CardBody className="flex flex-col gap-2">
               <LinkButton variant="soft" to="/control"><Droplets className="size-4" />Ir al control manual</LinkButton>
-              <Button variant="secondary" disabled={!canControl || !online || !t?.bomba || s?.adapter === 'serial_usb'} loading={runner.sending}
-                title={s?.adapter === 'serial_usb' ? 'Fuente USB serial de sólo lectura: el firmware no recibe órdenes' : !canControl ? 'Su rol no permite controlar actuadores' : undefined}
+              <Button variant="secondary" disabled={!canControl || !online || !t?.bomba || !pumpControls} loading={runner.sending}
+                title={!canControl ? 'Su rol no permite controlar actuadores' : !pumpControls ? 'La fuente actual no declara esta orden' : undefined}
                 onClick={() => runner.run({ comando: 'RIEGO_MANUAL', estado: 'OFF' })}>Detener bomba</Button>
               {service.capabilities.simulatorControls && s?.simulated && (
                 <Button variant="ghost" onClick={() => scenarios.mutate()} loading={scenarios.isPending} disabled={!canControl}>Restablecer escenario normal</Button>
               )}
-              <LinkButton variant="ghost" to="/configuracion">Ajustar parámetros{config.data?.status === 'PENDIENTE' && <Badge tone="warn">pendiente</Badge>}</LinkButton>
+              <LinkButton variant="ghost" to="/configuracion">{s?.adapter === 'serial_usb' ? 'Consultar configuración' : 'Ajustar parámetros'}{config.data?.status === 'PENDIENTE' && <Badge tone="warn">pendiente</Badge>}</LinkButton>
             </CardBody>
           </Card>
         </div>

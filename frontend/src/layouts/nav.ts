@@ -1,5 +1,5 @@
 import {
-  type LucideIcon, Activity, Bell, BellRing, Boxes, ChartLine, ChartScatter, Droplets, Leaf, Cpu, FileText, FlaskConical, LayoutDashboard, Power, Settings2, Sparkles, History, Stethoscope, Wrench,
+  type LucideIcon, Activity, Bell, BellRing, Boxes, ChartLine, ChartScatter, Droplets, Leaf, Cpu, FileText, FlaskConical, LayoutDashboard, Power, Settings2, Sparkles, Sprout, History, Stethoscope, Wrench,
 } from 'lucide-react'
 
 export interface NavItem { to: string; label: string; icon: LucideIcon; end?: boolean }
@@ -7,6 +7,7 @@ export const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
   { title: 'Operación', items: [
     { to: '/', label: 'Resumen', icon: LayoutDashboard, end: true },
     { to: '/gemelo', label: 'Gemelo digital', icon: Boxes },
+    { to: '/mi-planta', label: 'Mi planta', icon: Sprout },
     { to: '/monitoreo', label: 'Monitorización', icon: Activity },
     { to: '/control', label: 'Control manual', icon: Power },
     { to: '/configuracion', label: 'Configuración', icon: Settings2 },

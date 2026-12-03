@@ -75,6 +75,7 @@ export interface DeviceSummary {
   connection: Connection
   last_seen_at: string | null
   configured: boolean
+  role?: Role
 }
 
 export interface DeviceStatus {

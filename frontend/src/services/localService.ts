@@ -137,8 +137,8 @@ export const localService: GardenService = {
     request<MaintenanceEntry>(`/maintenance/${id}/void`, { method: 'POST', body: JSON.stringify({ reason }) }),
 
   getDevicePlant: (id) => request<DevicePlant | null>(`/devices/${d(id)}/plant`),
-  listDevicePlants: (id) =>
-    request<Page<DevicePlant>>(`/devices/${d(id)}/plant/history${qs({ page_size: 200 })}`).then((r) => r.items),
+  listDevicePlants: (id, page, pageSize) =>
+    request<Page<DevicePlant>>(`/devices/${d(id)}/plant/history${qs({ page, page_size: pageSize })}`),
   assignDevicePlant: (id, { catalog_version: _version, ...body }: PlantAssignInput) =>
     request<DevicePlant>(`/devices/${d(id)}/plant`, { method: 'POST', body: JSON.stringify(body) }),
 

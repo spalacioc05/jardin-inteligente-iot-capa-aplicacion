@@ -27,7 +27,7 @@ export interface DigitalTwin3DProps {
   /** Enfoca la cámara al seleccionar (por defecto, sí). */
   autoFocus?: boolean
   className?: string
-  /** Familia de planta que se dibuja (por defecto, 'rastrera'). Punto de integración: `useTwinPlantFamily()` en plantFamily.ts. */
+  /** Grupo botánico asignado al dispositivo. */
   plantFamily?: PlantFamily
   /** Cambia en cada selección externa (tarjeta, lista…) para re-enfocar la cámara aunque la pieza ya estuviera elegida. */
   focusNonce?: number
@@ -61,7 +61,7 @@ export function DigitalTwin3D({ model, selected, onSelect, simulatedLabel, autoF
   const lost = useCallback(() => setFailure('Se perdió el contexto gráfico (WebGL) del navegador.'), [])
   const failed = useCallback((e: Error) => setFailure(`No se pudo iniciar la escena 3D (${e.message || 'error desconocido'}).`), [])
 
-  const svg = <DigitalTwin model={model} selected={selected} onSelect={onSelect} />
+  const svg = <DigitalTwin model={model} plantFamily={plantFamily} selected={selected} onSelect={onSelect} />
   if (forceFallback) return svg
   const reason = !webgl ? 'Este navegador o dispositivo no ofrece WebGL.' : failure
   if (reason) {

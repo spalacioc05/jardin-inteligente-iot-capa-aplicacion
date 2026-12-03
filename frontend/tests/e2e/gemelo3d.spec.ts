@@ -123,7 +123,7 @@ test('vistas de cámara con transiciones suaves y restablecer', async ({ page })
   await viewer.getByTestId('twin3d-labels').click() // las etiquetas son botones: sin ellas el arrastre va al lienzo
   await viewer.getByTestId('twin3d-view-iso').click()
   await expect.poll(async () => (await cam())[2]!, { timeout: 15_000 }).toBeGreaterThan(14)
-  await page.waitForTimeout(500)
+  await viewer.locator('canvas').evaluate((canvas) => (canvas as unknown as { scrollIntoView(o: object): void }).scrollIntoView({ block: 'center' }))
   const box = (await viewer.locator('canvas').boundingBox())!
   const before = await cam()
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
@@ -357,7 +357,7 @@ test('capturas del gemelo 3D (claro/oscuro × escritorio/móvil y explosionada)'
     if (act) await act(page)
     if (mobile) await page.getByTestId('twin3d').evaluate((el) => { const e = el as unknown as { scrollIntoView: (o: object) => void }; e.scrollIntoView({ block: 'start' }); (globalThis as unknown as { scrollBy: (x: number, y: number) => void }).scrollBy(0, -78) })
     await page.waitForTimeout(2200)
-    await page.screenshot({ path: `../docs/capturas/gemelo3d-${name}.png` })
+    await page.screenshot({ path: `${process.env.E2E_CAPTURAS_DIR ?? '../docs/capturas'}/gemelo3d-${name}.png` })
     await ctx.close()
   }
   await shot('escritorio-light', 'light', { width: 1440, height: 1100 }, false)

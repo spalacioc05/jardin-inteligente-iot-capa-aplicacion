@@ -81,7 +81,7 @@ function StateComparison({ c }: { c: ConfigState }) {
   )
 }
 
-function ConfigForm({ id, cfg, readOnly }: { id: string; cfg: ConfigState; readOnly: boolean }) {
+function ConfigForm({ id, cfg, readOnly, usb }: { id: string; cfg: ConfigState; readOnly: boolean; usb: boolean }) {
   const qc = useQueryClient()
   const { toast } = useToast()
   const [confirm, setConfirm] = useState<'save' | 'restore' | null>(null)
@@ -121,7 +121,7 @@ function ConfigForm({ id, cfg, readOnly }: { id: string; cfg: ConfigState; readO
             <Button variant="ghost" disabled={readOnly || !isDirty} onClick={() => reset(cfg.desired)}>Descartar</Button>
             <Button variant="secondary" disabled={readOnly} onClick={() => setConfirm('restore')} data-testid="config-restore"><RotateCcw className="size-4" />Restaurar valores iniciales</Button>
           </div>
-          {readOnly && <p className="text-sm text-ink-2">Su rol sólo permite consultar la configuración.</p>}
+          {readOnly && <p className="text-sm text-ink-2">{usb ? 'El firmware USB no ofrece configuración remota.' : 'Su rol sólo permite consultar la configuración.'}</p>}
         </form>
       </CardBody>
 
@@ -149,7 +149,8 @@ export default function ConfigurationPage() {
   const { selected } = useDevices()
   const id = selected?.id
   const cfg = useConfig(id)
-  const { canControl } = useAuth()
+  const { canControl: roleCanControl } = useAuth()
+  const canControl = selected?.role ? selected.role !== 'viewer' : roleCanControl
   const changes = useEvents({ deviceId: id, types: ['CONFIG_CHANGE', 'CONFIG_APPLIED'], pageSize: 6 }, !!id)
   if (!selected) return <EmptyState title="Seleccione un dispositivo" />
   if (cfg.error && !cfg.data) return <ErrorState error={cfg.error} onRetry={() => void cfg.refetch()} />
@@ -160,7 +161,7 @@ export default function ConfigurationPage() {
       {!c ? <div className="grid gap-4 lg:grid-cols-2"><Skeleton className="h-96" /><Skeleton className="h-96" /></div> : (
         <>
           <div className="grid items-start gap-4 lg:grid-cols-2">
-            <ConfigForm key={c.desired_version} id={selected.id} cfg={c} readOnly={!canControl} />
+            <ConfigForm key={c.desired_version} id={selected.id} cfg={c} usb={selected.adapter === 'serial_usb'} readOnly={!canControl || selected.adapter === 'serial_usb'} />
             <StateComparison c={c} />
           </div>
           <Card data-testid="critical-limits">

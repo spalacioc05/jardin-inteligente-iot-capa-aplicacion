@@ -4,14 +4,12 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState, ErrorState } from '@/components/ui/states'
 import { useDevices } from '@/hooks/useDevices'
 import { TwinWorkspace } from './TwinWorkspace'
-import { useTwinPlantFamily } from './plantFamily'
 import { useTwinModel } from './useTwinModel'
 
 /** Página del gemelo: usa el MISMO espacio de trabajo (visor 3D + inspector) y la MISMA fuente de datos que el Resumen. */
 export default function TwinPage() {
   const { selected: device } = useDevices()
   const { model, status } = useTwinModel(device?.id)
-  const plantFamily = useTwinPlantFamily()
 
   if (!device) return <EmptyState title="Sin dispositivo seleccionado">Seleccione un dispositivo para ver su gemelo digital.</EmptyState>
   // un error de refresco NO desmonta el visor mientras haya datos previos (no se reinicia la cámara)
@@ -30,7 +28,7 @@ export default function TwinPage() {
           {model.reason}: los estados se muestran como <strong>desconocidos</strong> (atenuados), no como apagados.{status.data.connection === 'OFFLINE' && ' Procedencia: DESCONECTADO.'}
         </div>
       )}
-      <TwinWorkspace deviceId={device.id} variant="page" plantFamily={plantFamily} />
+      <TwinWorkspace deviceId={device.id} variant="page" />
     </div>
   )
 }

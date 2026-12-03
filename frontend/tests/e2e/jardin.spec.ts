@@ -98,11 +98,17 @@ test('la exportación CSV usa las tres fechas y la identidad del mensaje', async
 })
 
 test('capturas en escritorio, tableta y móvil (claro y oscuro)', async ({ page }) => {
-  test.setTimeout(300_000) // 13 pantallas × 3 tamaños × 2 temas
+  test.setTimeout(300_000) // 18 pantallas × 3 tamaños × 2 temas
   const sizes = { escritorio: [1440, 900], tableta: [820, 1180], movil: [390, 844] } as const
   const shots: Array<[string, string]> = [
     ['/', 'resumen'],
     ['/control', 'control'],
+    ['/monitoreo', 'monitoreo'],
+    ['/configuracion', 'configuracion'],
+    ['/alertas', 'alertas'],
+    ['/dispositivos', 'dispositivos'],
+    ['/informes', 'informes'],
+    ['/mi-planta', 'mi-planta'],
     ['/historico', 'historico'],
     ['/gemelo', 'gemelo'],
     ['/inteligencia', 'inteligencia'],
@@ -124,7 +130,7 @@ test('capturas en escritorio, tableta y móvil (claro y oscuro)', async ({ page 
         await page.reload()
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
         await page.waitForTimeout(1200)
-        await page.screenshot({ path: `../docs/capturas/${slug}-${name}-${theme}.png` })
+        await page.screenshot({ path: `${process.env.E2E_CAPTURAS_DIR ?? '../docs/capturas'}/${slug}-${name}-${theme}.png` })
       }
     }
   }

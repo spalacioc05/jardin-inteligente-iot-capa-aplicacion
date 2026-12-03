@@ -29,6 +29,9 @@ const SENSOR_COLS: Record<SensorKey, string> = {
 /** Fila de `view_api_telemetria` (o columnas equivalentes de `view_api_estado_actual`). Devuelve null si no hay medición. */
 export function toTelemetry(r: Row | null): Telemetry | null {
   if (!r || r.cod_sesion_arranque == null || r.num_secuencia == null) return null
+  if ([r.es_bomba_activa, r.es_iluminacion_activa, r.es_buzzer_activo, r.es_bloqueo_tiempo]
+    .some((value) => typeof value !== 'boolean')) return null
+  if ([r.es_bomba_activa, r.es_iluminacion_activa, r.es_buzzer_activo, r.es_bloqueo_tiempo].some((value) => typeof value !== 'boolean')) return null
   const calidad: Telemetry['calidad'] = {}
   for (const [sensor, col] of Object.entries(SENSOR_COLS)) {
     const q = str(r[col])
@@ -66,7 +69,9 @@ export function toDevice(r: Row, estado: Row | undefined, now = Date.now()): Dev
   const seen = str(estado?.fecha_ultimo_mensaje)
   const stale = seen ? now - new Date(seen).getTime() > 45_000 : true
   const conn = (str(estado?.cod_estado_conexion) as Connection | null) ?? 'UNKNOWN'
+  const role = r.cod_rol === 'admin' || r.cod_rol === 'operator' || r.cod_rol === 'viewer' ? r.cod_rol : undefined
   return {
+    role,
     id: String(r.cod_dispositivo), name: String(r.desc_nombre), adapter: (str(r.cod_tipo_adaptador) as AdapterKind) ?? 'none',
     simulated: bool(r.es_simulado), description: str(r.desc_dispositivo),
     // un dispositivo sin mensajes recientes no se muestra en línea aunque el último estado fuera ONLINE

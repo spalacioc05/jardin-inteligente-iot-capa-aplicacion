@@ -52,8 +52,8 @@ export const useSummary = (id: string | undefined, range: Range) =>
     staleTime: 30_000,
   })
 
-export const useSystem = () =>
-  useQuery({ queryKey: ['system'], queryFn: () => service.getSystem(), refetchInterval: 15_000 })
+export const useSystem = (enabled = true) =>
+  useQuery({ queryKey: ['system'], queryFn: () => service.getSystem(), enabled, refetchInterval: 15_000 })
 
 export const useCommands = (id: string | undefined, page = 1, pageSize = 8) =>
   useQuery({ queryKey: ['commands', id, page], queryFn: () => service.listCommands(id!, page, pageSize), enabled: !!id, staleTime: 5_000 })
@@ -64,6 +64,21 @@ export const useCommands = (id: string | undefined, page = 1, pageSize = 8) =>
  */
 export function useThresholds(id: string | undefined) {
   const q = useConfig(id)
+  const status = useStatus(id)
+  const sys = useSystem(status.data?.adapter === 'serial_usb')
+  if (status.data?.adapter === 'serial_usb') {
+    const proto = sys.data?.adapters.find((a) => a.device_id === id)?.details?.protocol as
+      { active?: boolean; capabilities?: { limits?: Record<string, unknown> } } | undefined
+    const limits = proto?.active ? proto.capabilities?.limits : undefined
+    const measuredLimit = (key: string) => typeof limits?.[key] === 'number' ? limits[key] : null
+    return {
+      soil: measuredLimit('humedad_riego_pct'),
+      light: measuredLimit('luz_pct'),
+      confirmed: !!limits,
+      loading: sys.isLoading,
+      failed: !!sys.error,
+    }
+  }
   const v = q.data?.applied ?? q.data?.desired
   return {
     soil: v?.umbral_humedad_suelo_pct ?? null,

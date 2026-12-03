@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
 const PORT = Number(process.env.E2E_PORT ?? 8123)
-const DB = process.env.E2E_DB ?? '/tmp/jardin-e2e.db'
+const DB = process.env.E2E_DB ?? `/tmp/jardin-e2e-${process.pid}.db`
 // carpeta de compilación propia por ejecución: permite lanzar dos suites a la vez sin pisarse
 const DIST = process.env.E2E_DIST ?? 'dist'
 
@@ -17,12 +17,19 @@ export default defineConfig({
   use: { baseURL: `http://127.0.0.1:${PORT}`, trace: 'retain-on-failure' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
-    command: `rm -f ${DB}* && npm run build -- --outDir ${DIST} --emptyOutDir && cd ../backend && .venv/bin/uvicorn --factory app.main:app_factory --host 127.0.0.1 --port ${PORT}`,
+    command: `npm run build -- --outDir ${DIST} --emptyOutDir && cd ../backend && .venv/bin/uvicorn --factory app.main:app_factory --host 127.0.0.1 --port ${PORT}`,
     // Aislamiento total: el .env del repositorio puede traer credenciales de Supabase y un adaptador real.
     // Las variables de entorno tienen prioridad sobre .env, de modo que las pruebas nunca sincronizan
     // con la nube ni hablan con hardware.
     env: {
       FRONTEND_DIST: DIST.startsWith('/') ? DIST : `${process.cwd()}/${DIST}`,
+      AUTH_MODE: 'local_demo',
+      LOCAL_API_TOKENS: '',
+      VITE_DATA_SOURCE: 'local',
+      VITE_E2E: 'true',
+      VITE_API_BASE: '',
+      VITE_SUPABASE_URL: '',
+      VITE_SUPABASE_PUBLISHABLE_KEY: '',
       DATABASE_URL: `sqlite+aiosqlite:///${DB}`,
       SIMULATOR_LATENCY_S: '0.1',
       SIMULATOR_ENABLED: 'true',
@@ -35,7 +42,7 @@ export default defineConfig({
       RAINMAKER_REFRESH_TOKEN: '',
     },
     url: `http://127.0.0.1:${PORT}/api/v1/health`,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
     timeout: 120_000,
   },
 })

@@ -86,7 +86,8 @@ export default function ControlPage() {
   const system = useSystem()
   const threshold = useSoilThreshold(id)
   const history = useCommands(id)
-  const { canControl, role } = useAuth()
+  const { canControl: roleCanControl } = useAuth()
+  const canControl = selected?.role ? selected.role !== 'viewer' : roleCanControl
   const pump = useCommandRunner(id)
   const light = useCommandRunner(id)
   const modeRunner = useCommandRunner(id)
@@ -133,7 +134,7 @@ export default function ControlPage() {
           <div><p className="font-semibold">Emergencia del tanque: bomba bloqueada</p><p className="text-sm">El riego manual no puede activarse hasta que el nivel vuelva a ser seguro (2 cm ≤ distancia &lt; 4 cm).</p></div>
         </div>
       )}
-      {disabledReason && <p className="flex items-center gap-2 rounded-xl bg-surface-2 px-4 py-2.5 text-sm text-ink-2"><Lock className="size-4" aria-hidden />{disabledReason}{role === 'viewer' ? '' : ''}</p>}
+      {disabledReason && <p className="flex items-center gap-2 rounded-xl bg-surface-2 px-4 py-2.5 text-sm text-ink-2"><Lock className="size-4" aria-hidden />{disabledReason}</p>}
 
       <div className="grid gap-4 lg:grid-cols-2">
         {/* Bomba */}

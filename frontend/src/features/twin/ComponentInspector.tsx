@@ -11,6 +11,8 @@ import { EVENT_META, SEVERITY_META } from '@/lib/events'
 import { fmtAgo, fmtDateTime, QUALITY_LABEL, VARIABLES } from '@/lib/format'
 import { timestampPrefix, type DeviceStatus, type InventoryItem, type VariableKey } from '@/types/api'
 import { CONCEPTUAL_NOTE, FIXED_RULES, INVENTORY_KEY, relatedEvents, relevantConfig, SERIES_FOR, TECH_INFO } from './inspectorData'
+import { identificationLabel, plantName } from '@/features/plants/usePlant'
+import type { DevicePlant } from '@/types/api'
 import { PLANT_DISCLAIMER, PLANT_FAMILY_LABEL, type PlantFamily } from './plantFamily'
 import { ORIGIN_TEXT, type TwinComponentId, type TwinModel, type TwinState } from './twinModel'
 
@@ -53,12 +55,13 @@ interface Props {
   conceptual?: boolean
   /** Familia de planta dibujada (sólo para la ficha de la matera y la planta). */
   plantFamily?: PlantFamily
+  plant?: DevicePlant | null
 }
 
 /** Componentes sobre los que existe (o existiría) una orden de actuación. */
 const ACTUATABLE: readonly TwinComponentId[] = ['bomba', 'iluminacion']
 
-export function ComponentInspector({ deviceId, id, model, status, inventory, conceptual, plantFamily }: Props) {
+export function ComponentInspector({ deviceId, id, model, status, inventory, conceptual, plantFamily, plant }: Props) {
   const queried = deviceId !== null
   const cfg = useConfig(deviceId ?? undefined)
   const events = useEvents({ deviceId: deviceId ?? undefined, pageSize: 40 }, !!id && queried)
@@ -86,10 +89,11 @@ export function ComponentInspector({ deviceId, id, model, status, inventory, con
         {info.quality && <Badge tone={info.quality === 'OK' ? 'ok' : 'warn'}>Calidad: {QUALITY_LABEL[info.quality] ?? info.quality}</Badge>}
         {info.origin && <span className="twin-origin" data-origin={info.origin} data-testid="twin-origin" title={ORIGIN_TEXT[info.origin].description}>{ORIGIN_TEXT[info.origin].label.toUpperCase()}</span>}
         {info.approximate && <Badge tone="outline">Ubicación aproximada</Badge>}
-        {id === 'planta' && <Badge tone="outline">Identificación tentativa</Badge>}
+        {id === 'planta' && plant && <Badge tone="outline">{identificationLabel[plant.identification_state]}</Badge>}
       </div>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
         <Row k="Estado">{info.summary}</Row>
+        {id === 'planta' && plant && <Row k="Planta asignada">{plantName(plant)}</Row>}
         <Row k="Medición">{info.value ? <span className="tabular font-medium">{info.value}</span> : info.passive ? 'No aplica (sin telemetría propia)' : NO_DATA}</Row>
         <Row k="Unidad">{units ?? (info.passive ? 'No aplica' : NO_DATA)}</Row>
         <Row k="Actualizado">{stamp ? `${timestampPrefix(status?.last_timestamp_source)} ${fmtDateTime(stamp)} (${fmtAgo(stamp)})` : NO_DATA}</Row>

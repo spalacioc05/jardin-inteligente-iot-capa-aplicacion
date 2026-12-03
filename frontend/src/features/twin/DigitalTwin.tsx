@@ -1,3 +1,4 @@
+import { DEFAULT_PLANT_FAMILY, type PlantFamily } from './plantFamily'
 import type { KeyboardEvent, ReactNode } from 'react'
 import type { TwinComponentId, TwinModel } from './twinModel'
 
@@ -14,7 +15,6 @@ const GRAY_D = 'color-mix(in srgb, var(--jd-ink-2) 58%, var(--jd-surface))'
 const GRAY_L = 'color-mix(in srgb, var(--jd-ink-2) 20%, var(--jd-surface))'
 const BLACK = 'color-mix(in srgb, var(--jd-ink) 80%, var(--jd-surface))'
 const SOIL = 'color-mix(in srgb, var(--jd-warn) 28%, var(--jd-ink-2))'
-const TERRACOTTA = 'color-mix(in srgb, #c2693a 78%, var(--jd-surface))'
 const POT_X = 190
 const BLUE = 'color-mix(in srgb, var(--jd-water) 75%, var(--jd-ink))'
 const LINE = 'var(--jd-border)'
@@ -46,6 +46,7 @@ interface Props {
   model: TwinModel
   selected: TwinComponentId | null
   onSelect: (id: TwinComponentId) => void
+  plantFamily?: PlantFamily
 }
 
 function Part({ id, label, model, selected, onSelect, children }: { id: TwinComponentId; label: string; model: TwinModel; selected: TwinComponentId | null; onSelect: (id: TwinComponentId) => void; children: ReactNode }) {
@@ -68,7 +69,7 @@ const TANK = { x: 385, d: 84, w: 160, dd: 52, h: 60 }
 const RULER_X = 692
 const RULER_Y0 = 232
 
-export function DigitalTwin({ model, selected, onSelect }: Props) {
+export function DigitalTwin({ model, selected, onSelect, plantFamily = DEFAULT_PLANT_FAMILY }: Props) {
   const p = { model, selected, onSelect }
   const zone = model.tank.zone
   const d = model.tank.distanceCm
@@ -188,13 +189,22 @@ export function DigitalTwin({ model, selected, onSelect }: Props) {
           const top = by - 44
           return (
             <g>
-              <path d={`M${bx - 22} ${by} L${bx + 22} ${by} L${bx + 33} ${top} L${bx - 33} ${top}Z`} fill={TERRACOTTA} stroke="var(--jd-ink-2)" strokeWidth="1.2" />
-              <ellipse cx={bx} cy={by} rx="22" ry="5" fill={TERRACOTTA} stroke="var(--jd-ink-2)" strokeWidth="1.2" />
-              <path d={`M${bx - 22} ${by} L${bx + 22} ${by} L${bx + 33} ${top} L${bx - 33} ${top}Z`} fill={TERRACOTTA} stroke="var(--jd-ink-2)" strokeWidth="1.2" />
-              <ellipse cx={bx} cy={top} rx="35" ry="8" fill={`color-mix(in srgb, ${TERRACOTTA} 80%, var(--jd-ink))`} stroke="var(--jd-ink-2)" strokeWidth="1.2" />
+              <ellipse cx={bx} cy={by} rx="22" ry="5" fill={GRAY} stroke="var(--jd-ink-2)" strokeWidth="1.2" />
+              <path d={`M${bx - 22} ${by} L${bx + 22} ${by} L${bx + 33} ${top} L${bx - 33} ${top}Z`} fill={GRAY} stroke="var(--jd-ink-2)" strokeWidth="1.2" />
+              <ellipse cx={bx} cy={top} rx="35" ry="8" fill={`color-mix(in srgb, ${GRAY} 80%, var(--jd-ink))`} stroke="var(--jd-ink-2)" strokeWidth="1.2" />
               <ellipse cx={bx} cy={top} rx="29" ry="6" fill={SOIL} />
-              <path d={`M${bx} ${top} C${bx - 14} ${top - 26} ${bx - 26} ${top - 34} ${bx - 34} ${top - 58} C${bx - 14} ${top - 54} ${bx - 2} ${top - 38} ${bx} ${top - 16} C${bx + 2} ${top - 40} ${bx + 16} ${top - 58} ${bx + 38} ${top - 66} C${bx + 30} ${top - 38} ${bx + 14} ${top - 24} ${bx} ${top}Z`} fill="color-mix(in srgb, var(--jd-green-500) 70%, var(--jd-surface))" stroke="var(--jd-green-500)" strokeWidth="1.5" />
-              <path d={`M${bx} ${top} C${bx - 4} ${top - 34} ${bx - 4} ${top - 50} ${bx + 4} ${top - 74}`} fill="none" stroke="var(--jd-green-500)" strokeWidth="2" strokeLinecap="round" />
+              {plantFamily !== 'desconocida' && (
+                <g transform={`translate(${bx},${top})`} fill="color-mix(in srgb, var(--jd-green-500) 70%, var(--jd-surface))" stroke="var(--jd-green-500)" strokeWidth="1.5">
+                  {plantFamily === 'suculenta_roseta' ? [-50, -25, 0, 25, 50].map((angle) =>
+                    <ellipse key={angle} cy={-18} rx={6} ry={17} transform={`rotate(${angle})`} />,
+                  ) : (
+                    <g transform={plantFamily === 'rastrera' ? 'scale(1.1 0.65)' : plantFamily === 'suculenta_hoja_gruesa' ? 'scale(0.8 0.8)' : undefined}>
+                      <path d="M0 0 C-14 -26 -26 -34 -34 -58 C-14 -54 -2 -38 0 -16 C2 -40 16 -58 38 -66 C30 -38 14 -24 0 0Z" />
+                      <path d="M0 0 C-4 -34 -4 -50 4 -74" fill="none" strokeWidth="2" strokeLinecap="round" />
+                    </g>
+                  )}
+                </g>
+              )}
             </g>
           )
         })()}

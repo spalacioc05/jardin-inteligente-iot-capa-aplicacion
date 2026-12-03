@@ -123,13 +123,11 @@ describe('gemelo digital · modelo', () => {
     expect(m.components.sustrato.approximate).toBe(false)
   })
 
-  it('la ficha de la planta dice «identificación tentativa» y no la presenta como cactus ni roseta', () => {
+  it('representa la matera como un componente pasivo sin inventar la especie', () => {
     const p = buildTwinModel(st(), []).components.planta
-    expect(p.name).toMatch(/identificación tentativa/i)
-    expect(p.role).toMatch(/Callisia|Tradescantia/)
-    expect(p.role).toMatch(/pendiente de confirmación/)
-    expect(p.role).toMatch(/estrías/)
-    expect(p.note).toMatch(/estilizada, no una reconstrucción botánica exacta/i)
-    expect(`${p.name} ${p.role}`).not.toMatch(/cactus|roseta de hojas grandes/i)
+    expect(p.name).toBe('Matera y planta')
+    expect(p.passive).toBe(true)
+    expect(p.value).toBeNull()
+    expect(p.role).not.toMatch(/Callisia|Tradescantia/)
   })
 })
