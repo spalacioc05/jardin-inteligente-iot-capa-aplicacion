@@ -137,4 +137,15 @@ describe('ControlPage', () => {
     expect(screen.getByTestId('capability-warning')).toHaveTextContent(/sin validación con hardware real/)
     for (const r of screen.getAllByRole('radio', { name: 'Manual' })) expect(r).toBeDisabled()
   })
+
+  it('USB serial (sólo lectura): bloquea riego, luz y modos y explica por qué; nunca envía una orden', async () => {
+    vi.mocked(svc.getStatus).mockResolvedValue(status({ adapter: 'serial_usb', simulated: false }, dry({ source: 'serial_usb', simulated: false })))
+    renderPage(<ControlPage />)
+    await waitFor(() => expect(screen.getByTestId('adapter-capability')).toHaveAttribute('data-adapter', 'serial_usb'))
+    for (const k of ['RIEGO_MANUAL', 'ILUMINACION_MANUAL', 'MODO_BOMBA', 'MODO_ILUMINACION']) expect(screen.getByTestId(`cap-${k}`)).toHaveAttribute('data-supported', 'false')
+    expect(screen.getByTestId('capability-warning')).toHaveTextContent(/sólo lectura/)
+    for (const r of screen.getAllByRole('radio', { name: 'Manual' })) expect(r).toBeDisabled()
+    for (const b of screen.getAllByRole('button', { name: /Regar|Encender|Apagar|Detener/ })) expect(b).toBeDisabled()
+    expect(svc.sendCommand).not.toHaveBeenCalled()
+  })
 })

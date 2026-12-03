@@ -34,6 +34,25 @@ const SENSORS: { key: SensorKey; label: string }[] = [
 ]
 
 /** El GPIO sólo se muestra si fue declarado en el inventario: el cableado real no se presupone. */
+/** Diagnóstico del enlace USB serial: sólo muestra lo que el backend informa (nada se inventa). */
+function SerialDetails({ d }: { d: Record<string, unknown> }) {
+  if (d.transport !== 'USB_SERIAL') return null
+  const age = typeof d.last_frame_age_s === 'number' ? `${d.last_frame_age_s} s` : 'sin bloques recibidos'
+  const rows: Array<[string, string]> = [
+    ['Puerto', `${String(d.port)} · ${String(d.baudrate)} baudios${d.exclusive ? ' · acceso exclusivo' : ''}`],
+    ['Puerto abierto', d.port_open ? 'sí' : 'no'],
+    ['Bloques válidos / parciales / descartados', `${String(d.frames_ok)} / ${String(d.frames_partial)} / ${String(d.frames_discarded)}`],
+    ['Último bloque hace', age],
+    ['Reinicios de la placa / reconexiones', `${String(d.device_resets)} / ${String(d.reconnects)}`],
+    ['Sesión (sintetizada)', String(d.session_synthetic)],
+  ]
+  return (
+    <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs" data-testid="serial-details">
+      {rows.map(([k, v]) => (<div key={k} className="contents"><dt className="text-ink-2">{k}</dt><dd className="text-right font-mono text-ink">{v}</dd></div>))}
+    </dl>
+  )
+}
+
 function gpioLabel(items: InventoryItem[] | undefined, key: SensorKey): string {
   const g = items?.find((i) => i.clase === 'sensor' && i.componente === key)?.gpio
   return g == null ? 'Sin asignar' : `GPIO ${g}`
@@ -51,7 +70,7 @@ export default function DevicesPage() {
   const { isAdmin, canControl } = useAuth()
   const { toast } = useToast()
   const qc = useQueryClient()
-  const [kind, setKind] = useState<'http' | 'mqtt' | 'rainmaker'>('mqtt')
+  const [kind, setKind] = useState<'http' | 'mqtt' | 'rainmaker' | 'serial_usb'>('mqtt')
   const scenarios = useQuery({ queryKey: ['scenarios'], queryFn: () => service.listScenarios(), enabled: service.capabilities.simulatorControls && !!selected?.simulated })
   const [faults, setFaults] = useState<Record<string, boolean>>({})
 
@@ -133,6 +152,8 @@ export default function DevicesPage() {
                         <p className="font-mono text-xs text-ink-2">{a.device_id}</p>
                         <p className="mt-1 text-xs text-ink-2">Mensajes {a.messages_received} · inválidos {a.invalid_messages} · duplicados {a.duplicates} · reconexiones {a.reconnects}</p>
                         {a.last_error && <p className="mt-1 text-xs text-danger">Último error: {a.last_error}</p>}
+                        {a.read_only && <p className="mt-1 text-xs font-medium text-warn" data-testid="adapter-read-only">Sólo lectura: no admite órdenes ni configuración.</p>}
+                        {a.details && <SerialDetails d={a.details} />}
                         {a.note && <p className="mt-1 text-xs text-ink-2">{a.note}</p>}
                       </li>
                     ))}
@@ -153,7 +174,7 @@ export default function DevicesPage() {
                 <CardBody className="space-y-3">
                   <Field label="Adaptador" htmlFor="kind">
                     <Select id="kind" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} disabled={!isAdmin}>
-                      {(['http', 'mqtt', 'rainmaker'] as const).map((k) => <option key={k} value={k} disabled={!!opts[k]}>{ADAPTER_LABEL[k]}{opts[k] ? ` — falta ${opts[k]}` : ''}</option>)}
+                      {(['serial_usb', 'http', 'mqtt', 'rainmaker'] as const).map((k) => <option key={k} value={k} disabled={!!opts[k]}>{ADAPTER_LABEL[k]}{opts[k] ? ` — falta ${opts[k]}` : ''}</option>)}
                     </Select>
                   </Field>
                   <Button variant="primary" loading={swap.isPending} disabled={!isAdmin || !!opts[kind]} onClick={() => swap.mutate()}>Activar adaptador</Button>

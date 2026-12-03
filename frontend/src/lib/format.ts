@@ -89,6 +89,7 @@ export const ADAPTER_LABEL: Record<string, string> = {
   http: 'HTTP directo',
   mqtt: 'MQTTS',
   rainmaker: 'ESP RainMaker',
+  serial_usb: 'USB serial (sólo lectura)',
   none: 'Sin configurar',
 }
 

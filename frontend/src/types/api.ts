@@ -2,7 +2,7 @@
 
 export type Indicator = 'VERDE' | 'AMARILLO' | 'ROJO'
 export type Mode = 'AUTO' | 'MANUAL'
-export type AdapterKind = 'simulator' | 'http' | 'mqtt' | 'rainmaker' | 'none'
+export type AdapterKind = 'simulator' | 'http' | 'mqtt' | 'rainmaker' | 'none' | 'serial_usb'
 export type Connection = 'ONLINE' | 'OFFLINE' | 'UNKNOWN'
 export type Quality = 'OK' | 'INVALIDA' | 'SIN_DATO'
 export type Role = 'admin' | 'operator' | 'viewer'
@@ -248,6 +248,10 @@ export interface AdapterHealth {
   duplicates: number
   reconnects: number
   note: string | null
+  /** La fuente sólo transmite: no admite órdenes ni configuración (USB serial con el firmware actual). */
+  read_only?: boolean
+  /** Diagnóstico propio del enlace (puerto, velocidad, tramas…). */
+  details?: Record<string, unknown> | null
 }
 
 export interface CloudSyncState {

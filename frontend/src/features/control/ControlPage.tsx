@@ -112,9 +112,11 @@ export default function ControlPage() {
   const lastAt = s?.last_reference_at ?? s?.last_measurement_at ?? null
   const pumpView = deriveActuatorView('bomba', cmds, t, lastAt, now)
   const lightView = deriveActuatorView('iluminacion', cmds, t, lastAt, now)
-  const pumpAvail = controlAvailability({ canControl, online, blockers: blockers.filter((b) => b !== 'DISPOSITIVO_DESCONECTADO') })
-  const lightAvail = controlAvailability({ canControl, online, extra: lightMode !== 'MANUAL' ? ['LUZ_EN_AUTOMATICO'] : [] })
-  const stopAvail = controlAvailability({ canControl, online, extra: t?.bomba ? [] : ['BOMBA_APAGADA'] })
+  const readOnly = !cap.supports('RIEGO_MANUAL') && !cap.supports('ILUMINACION_MANUAL') && cap.capability.validatedWithHardware && (s?.adapter ?? selected.adapter) === 'serial_usb'
+  const noSupport = readOnly ? ['FUENTE_SOLO_LECTURA'] : []
+  const pumpAvail = controlAvailability({ canControl, online, blockers: blockers.filter((b) => b !== 'DISPOSITIVO_DESCONECTADO'), extra: noSupport })
+  const lightAvail = controlAvailability({ canControl, online, extra: [...(lightMode !== 'MANUAL' ? ['LUZ_EN_AUTOMATICO'] : []), ...noSupport] })
+  const stopAvail = controlAvailability({ canControl, online, extra: [...(t?.bomba ? [] : ['BOMBA_APAGADA']), ...noSupport] })
   const pumpModeOk = cap.supports('MODO_BOMBA')
   const lightModeOk = cap.supports('MODO_ILUMINACION')
 
@@ -141,7 +143,7 @@ export default function ControlPage() {
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-sm font-medium text-ink">Modo de operación</span>
-                  <Segmented<Mode> label="Modo de la bomba" value={pumpMode ?? 'AUTO'} disabled={!canControl || !online || modeRunner.sending || !pumpModeOk}
+                  <Segmented<Mode> label="Modo de la bomba" value={pumpMode ?? 'AUTO'} disabled={!canControl || !online || modeRunner.sending || !pumpModeOk || readOnly}
                     onChange={(m) => modeRunner.run({ comando: 'MODO_BOMBA', estado: m })} options={[{ value: 'AUTO', label: 'Automático' }, { value: 'MANUAL', label: 'Manual' }]} />
                 </div>
                 <RequestedVsConfirmed view={pumpView} testId="pump-state" />
@@ -183,7 +185,7 @@ export default function ControlPage() {
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-sm font-medium text-ink">Modo de operación</span>
-                  <Segmented<Mode> label="Modo de la iluminación" value={lightMode ?? 'AUTO'} disabled={!canControl || !online || modeRunner.sending || !lightModeOk}
+                  <Segmented<Mode> label="Modo de la iluminación" value={lightMode ?? 'AUTO'} disabled={!canControl || !online || modeRunner.sending || !lightModeOk || readOnly}
                     onChange={(m) => modeRunner.run({ comando: 'MODO_ILUMINACION', estado: m })} options={[{ value: 'AUTO', label: 'Automático' }, { value: 'MANUAL', label: 'Manual' }]} />
                 </div>
                 <RequestedVsConfirmed view={lightView} testId="light-state" />

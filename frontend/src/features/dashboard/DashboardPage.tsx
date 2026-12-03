@@ -13,7 +13,7 @@ import { Card, CardBody, CardHeader } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState, ErrorState } from '@/components/ui/states'
 import { cn } from '@/lib/cn'
-import { fmtAgo, fmtDateTime, fmtNumber, greeting, reasonLabel, VARIABLE_KEYS, VARIABLES } from '@/lib/format'
+import { ADAPTER_LABEL, fmtAgo, fmtDateTime, fmtNumber, greeting, reasonLabel, VARIABLE_KEYS, VARIABLES } from '@/lib/format'
 import { gardenHealth, pumpBlockers } from '@/lib/rules'
 import { useAuth } from '@/hooks/useAuth'
 import { useCommandRunner } from '@/hooks/useCommandRunner'
@@ -112,7 +112,7 @@ export function DashboardPage() {
           <p className="text-xs font-medium uppercase tracking-wide text-ink-2">Comunicación</p>
           {loading ? <Skeleton className="mt-3 h-16 w-full" /> : (
             <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
-              <dt className="text-ink-2">Fuente activa</dt><dd className="text-right font-medium text-ink">{s.adapter === 'none' ? 'Sin configurar' : { simulator: 'Simulador', http: 'HTTP directo', mqtt: 'MQTTS', rainmaker: 'ESP RainMaker' }[s.adapter]}</dd>
+              <dt className="text-ink-2">Fuente activa</dt><dd className="text-right font-medium text-ink">{ADAPTER_LABEL[s.adapter] ?? s.adapter}</dd>
               <dt className="text-ink-2">Última actualización</dt><dd className="text-right font-medium tabular text-ink" title={fmtDateTime(s.last_seen_at)}>{fmtAgo(s.last_seen_at)}</dd>
               <dt className="text-ink-2">Última medición</dt><dd className="text-right tabular text-ink" title={s.last_timestamp_source ? TIMESTAMP_SOURCE_LABEL[s.last_timestamp_source] : undefined}>{s.last_measurement_at ? fmtDateTime(s.last_measurement_at) : s.last_reference_at ? `Recibida ${fmtDateTime(s.last_reference_at)} · sin hora UTC del dispositivo` : '—'}</dd>
               <dt className="text-ink-2">Sincronización cloud</dt>

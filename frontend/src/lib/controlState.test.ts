@@ -72,6 +72,12 @@ describe('adapterCapabilityView', () => {
     expect(none.supports('RIEGO_MANUAL')).toBe(false)
     expect(none.warning).toMatch(/no se pueden enviar órdenes/)
   })
+  it('USB serial: sólo lectura, ninguna orden soportada y advertencia explícita', () => {
+    const v = adapterCapabilityView('serial_usb', false, 'local')
+    for (const c of ['RIEGO_MANUAL', 'ILUMINACION_MANUAL', 'MODO_BOMBA', 'MODO_ILUMINACION'] as const) expect(v.supports(c)).toBe(false)
+    expect(v.warning).toMatch(/sólo lectura/)
+    expect(v.capability.confirmation).toMatch(/no recibe órdenes/)
+  })
   it('en modo nube advierte que la app no entrega la orden por sí misma', () => {
     expect(adapterCapabilityView('mqtt', false, 'cloud').warning).toMatch(/Modo nube/)
   })

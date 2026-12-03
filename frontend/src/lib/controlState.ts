@@ -87,6 +87,7 @@ export const EXTRA_REASON: Record<string, string> = {
   LUZ_YA_ENCENDIDA: 'La luz ya está encendida',
   LUZ_YA_APAGADA: 'La luz ya está apagada',
   BOMBA_APAGADA: 'La bomba no está en marcha',
+  FUENTE_SOLO_LECTURA: 'Esta fuente (USB serial) es de sólo lectura: el firmware no recibe órdenes',
 }
 
 // ───────────────────────────── capacidad real del adaptador ─────────────────────────────
@@ -110,6 +111,7 @@ export const ADAPTER_CAPABILITIES: Record<AdapterKind, AdapterCapability> = {
   http: { label: 'HTTP directo', commands: ALL, confirmation: 'La ESP32 responde con el acuse de la orden; sin acuse la orden caduca.', validatedWithHardware: false, note: 'Entrega por POST al firmware. No se ha validado con el montaje real.' },
   mqtt: { label: 'MQTTS', commands: ALL, confirmation: 'La ESP32 publica el acuse en su tópico; sin acuse la orden caduca.', validatedWithHardware: false, note: 'Entrega por publicación MQTT. No se ha validado con el montaje real.' },
   rainmaker: { label: 'ESP RainMaker', commands: { ...ALL, MODO_BOMBA: false, MODO_ILUMINACION: false }, confirmation: 'RainMaker no confirma la ejecución: se confirma sólo si el parámetro reportado por el nodo coincide antes de que caduque.', validatedWithHardware: false, note: 'Adaptador pendiente de validación (formato de nube no verificado). No soporta cambiar el modo.' },
+  serial_usb: { label: 'USB serial (sólo lectura)', commands: { RIEGO_MANUAL: false, ILUMINACION_MANUAL: false, MODO_BOMBA: false, MODO_ILUMINACION: false }, confirmation: 'No aplica: el firmware actual sólo transmite; no recibe órdenes ni devuelve acuses.', validatedWithHardware: true, note: 'Lectura validada con el montaje real (3 dic 2026). El control permanece autónomo en la ESP32; esta aplicación no puede accionar la bomba ni la iluminación.' },
   none: { label: 'Sin configurar', commands: { RIEGO_MANUAL: false, ILUMINACION_MANUAL: false, MODO_BOMBA: false, MODO_ILUMINACION: false }, confirmation: 'No hay enlace con un dispositivo.', validatedWithHardware: false, note: 'No es posible enviar órdenes.' },
 }
 
@@ -125,6 +127,7 @@ export function adapterCapabilityView(adapter: AdapterKind, simulated: boolean, 
   const capability = ADAPTER_CAPABILITIES[adapter] ?? ADAPTER_CAPABILITIES.none
   let warning: string | null = null
   if (simulated) warning = 'Dispositivo SIMULADO: las órdenes no actúan sobre el hardware real.'
+  else if (adapter === 'serial_usb') warning = 'Montaje real conectado por USB en modo de sólo lectura: las órdenes y la configuración remota están deshabilitadas; el firmware decide solo sobre bomba e iluminación.'
   else if (adapter === 'none') warning = 'Sin adaptador configurado: no se pueden enviar órdenes.'
   else if (!capability.validatedWithHardware) warning = `Adaptador ${capability.label} sin validación con hardware real documentada: confirme siempre el efecto en el montaje.`
   if (serviceKind === 'cloud' && !simulated) warning = `${warning ?? ''} Modo nube: la orden se registra con caducidad; esta aplicación no la entrega por sí misma al dispositivo.`.trim()
