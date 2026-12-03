@@ -197,7 +197,9 @@ class SyncService:
         self.last_error: str | None = None
         self.last_pull_at: datetime | None = None
         self._pushed_sig: dict[str, tuple] = {}
-        self._registered: set[str] = set()
+        self._registered: dict[str, str] = {}
+        self._serial_published: dict[str, tuple[tuple[str, ...], datetime]] = {}
+        self._serial_rpc_missing = False
         self._claim_ok = True
         self.rejected_total = 0  # filas rechazadas por la nube desde el arranque
 
@@ -297,6 +299,7 @@ class SyncService:
         await self._register_devices()
         await self.flush()
         await self._push_latest()
+        await self._push_serial_capabilities()
         await self._sync_configs()
         await self._pull_commands()
         await self.repo.outbox_trim(self.s.sync_outbox_max_rows)
@@ -305,7 +308,7 @@ class SyncService:
     # ------------------------------------------------------------------ registro / estado
     async def _register_devices(self) -> None:
         for d in self.ingest.devices.values():
-            if d.id in self._registered or not self._synced(d.id):
+            if self._registered.get(d.id) == d.adapter.value or not self._synced(d.id):
                 continue
             await self.client.rpc(
                 "fn_puente_registrar_dispositivo",
@@ -316,7 +319,8 @@ class SyncService:
                     "p_es_simulado": d.simulated,
                 },
             )
-            self._registered.add(d.id)
+            self._registered[d.id] = d.adapter.value
+            self._serial_published.pop(d.id, None)
 
     async def _push_latest(self) -> None:
         for d in self.ingest.devices.values():
@@ -341,6 +345,33 @@ class SyncService:
                 },
             )
             self._pushed_sig[d.id] = sig
+
+    async def _push_serial_capabilities(self) -> None:
+        for device in self.ingest.devices.values():
+            if device.adapter.value != "serial_usb" or not self._synced(device.id):
+                continue
+            cmds = tuple(
+                sorted(k.value for k in CommandKind if self.manager.supports_command(device.id, k))
+            )
+            # La concesión del servidor dura 12 s. Refrescar al cambiar y al menos cada 6 s.
+            now = utcnow()
+            previous = self._serial_published.get(device.id)
+            if previous and previous[0] == cmds and (now - previous[1]).total_seconds() < 6:
+                continue
+            try:
+                await self.client.rpc(
+                    "fn_puente_capacidades_serial",
+                    {"p_cod_dispositivo": device.id, "p_comandos": list(cmds)},
+                )
+            except SyncError as exc:
+                if exc.transient or "PGRST202" not in str(exc):
+                    raise
+                if not self._serial_rpc_missing:
+                    log.warning("Supabase aún no dispone de la migración de capacidades USB")
+                self._serial_rpc_missing = True
+            else:
+                self._serial_rpc_missing = False
+            self._serial_published[device.id] = (cmds, now)
 
     # ------------------------------------------------------------------ outbox
     async def flush(self) -> int:
@@ -444,7 +475,7 @@ class SyncService:
     # ------------------------------------------------------------------ configuración
     async def _sync_configs(self) -> None:
         for d in self.ingest.devices.values():
-            if not self._synced(d.id):
+            if not self._synced(d.id) or d.adapter.value == "serial_usb":
                 continue
             local = await self.config_service.get(d.id)
             res = await self.client.rpc(
@@ -519,7 +550,9 @@ class SyncService:
             )
             return
         try:
-            await self.commands.request(device_id, req, principal, origin="cloud")
+            await self.commands.request(
+                device_id, req, principal, origin="cloud", expires_at=expires
+            )
         except CommandBlocked:
             pass  # el resultado RECHAZADO ya se encoló mediante `publisher.command`
         except DeviceNotAvailable:

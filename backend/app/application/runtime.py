@@ -157,6 +157,10 @@ class DeviceManager:
         fn = getattr(a, "supported_commands", None)
         return kind in fn() if callable(fn) else True
 
+    def command_ttl_cap_ms(self, device_id: str) -> int | None:
+        a = self.adapters.get(device_id)
+        return getattr(a, "command_ttl_cap_ms", None)
+
     def scenario(self, device_id: str) -> str | None:
         a = self.adapters.get(device_id)
         return getattr(a, "scenario", None)

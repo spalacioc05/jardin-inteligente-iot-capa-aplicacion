@@ -17,12 +17,14 @@ from app.domain.models import (
     utcnow,
 )
 from app.infrastructure.persistence import tables as T
+from tests.conftest import OUTPUTS_OFF
 
 SRC = TimestampSource
 
 
 def msg(h, seq: int, **kw):
     return {
+        **OUTPUTS_OFF,
         "sesion_arranque": "boot-T",
         "secuencia": seq,
         "device_id": h.device_id,
@@ -92,13 +94,14 @@ def test_clock_slightly_ahead_is_tolerated_but_far_ahead_is_not():
 
 
 def test_telemetry_in_never_invents_a_measurement_date():
-    t = TelemetryIn(device_id="d", sesion_arranque="s", secuencia=1)
+    t = TelemetryIn(device_id="d", sesion_arranque="s", secuencia=1, **OUTPUTS_OFF)
     assert t.recorded_at is None and t.timestamp_source is SRC.RECEPCION
 
 
 def test_a_device_cannot_declare_its_own_clock_reliable():
     t = TelemetryIn.model_validate(
         {
+            **OUTPUTS_OFF,
             "device_id": "d",
             "sesion_arranque": "s",
             "secuencia": 1,
@@ -113,6 +116,7 @@ def test_inconsistent_source_and_date_is_rejected_when_trusted():
     with pytest.raises(ValidationError):
         Telemetry.model_validate(
             {
+                **OUTPUTS_OFF,
                 "device_id": "d",
                 "sesion_arranque": "s",
                 "secuencia": 1,
@@ -125,7 +129,7 @@ def test_inconsistent_source_and_date_is_rejected_when_trusted():
 
 def test_reference_at_falls_back_to_reception_without_claiming_measurement():
     rec = utcnow()
-    t = Telemetry(device_id="d", sesion_arranque="s", secuencia=1, received_at=rec)
+    t = Telemetry(device_id="d", sesion_arranque="s", secuencia=1, received_at=rec, **OUTPUTS_OFF)
     assert t.recorded_at is None and t.reference_at == rec
     dumped = t.model_dump(mode="json")
     assert dumped["recorded_at"] is None and dumped["timestamp_source"] == "RECEPCION"

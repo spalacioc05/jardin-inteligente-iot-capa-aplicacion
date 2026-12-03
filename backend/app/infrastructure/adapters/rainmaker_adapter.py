@@ -48,6 +48,8 @@ DEFAULT_PARAM_MAP: dict[str, list[str]] = {
     "humedad_ambiente": ["Jardin", "Humedad aire"],
     "bomba": ["Jardin", "Bomba"],
     "iluminacion": ["Jardin", "Iluminacion"],
+    "buzzer": ["Jardin", "Buzzer"],
+    "bloqueo_tiempo": ["Jardin", "Bloqueo por tiempo"],
 }
 
 

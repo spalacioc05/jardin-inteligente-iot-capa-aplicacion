@@ -348,6 +348,7 @@ async def test_heartbeat_is_sent_only_while_a_mode_is_manual(tmp_path):
 
 async def test_new_boot_id_counts_a_reset_and_renegotiates_capabilities(tmp_path):
     a, sink, port = await enabled(tmp_path)
+    port.on_write = lambda o: o["t"] == "caps.get" and port.feed(line({**CAPS, "boot": "deadbeef"}))
     port.feed(line(tel(2, boot="deadbeef")))
     await until(lambda: len(sink.telemetry) == 2)
     assert sink.telemetry[1]["sesion_arranque"] == "deadbeef"
@@ -375,3 +376,33 @@ async def test_send_config_is_always_rejected(tmp_path):
     with pytest.raises(AdapterError):
         await a.send_config(1, None)  # type: ignore[arg-type]
     await a.stop()
+
+
+async def test_caps_and_ack_of_other_boot_cannot_unlock_or_confirm(tmp_path):
+    a, sink, port = await enabled(tmp_path)
+    try:
+        c = cmd()
+        await a.send_command(c)
+        wrong_session = {
+            "v": 1,
+            "t": "ack",
+            "boot": "bad0cafe",
+            "seq": 3,
+            "id": c.command_id,
+            "r": "EXECUTED",
+            "obs": {"bomba": True},
+        }
+        port.feed(line(wrong_session))
+        port.feed(line({**wrong_session, "boot": BOOT, "obs": {}}))
+        await until(lambda: a.health().invalid_messages >= 1)
+        assert not sink.acks
+        port.on_write = None
+        port.feed(line({"v": 1, "t": "hello", "boot": "deadbeef", "seq": 1, "proto": 1}))
+        await until(lambda: a.read_only)
+        port.feed(line(CAPS))
+        port.feed(line(tel(2, boot="deadbeef")))
+        await until(lambda: len(sink.telemetry) == 2)
+        assert a.read_only
+        assert not sink.acks
+    finally:
+        await a.stop()

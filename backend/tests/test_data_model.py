@@ -21,13 +21,14 @@ from app.domain.models import (
     utcnow,
 )
 from app.infrastructure.persistence import tables as T
-from tests.conftest import make_settings
+from tests.conftest import OUTPUTS_OFF, make_settings
 
 NEW_UUID = "11111111-2222-4333-8444-555555555555"
 
 
 def msg(h, seq: int, boot: str = "boot-A", **kw):
     return {
+        **OUTPUTS_OFF,
         "sesion_arranque": boot,
         "secuencia": seq,
         "device_id": h.device_id,
@@ -524,3 +525,14 @@ def test_naming_standard_is_respected():
                 assert c.name.startswith("uq_"), (name, c.name)
             if kind == "CheckConstraint":
                 assert c.name.startswith("chk_"), (name, c.name)
+
+
+async def test_missing_output_is_not_saved_as_off(h):
+    initial = await h.c.ingest.handle_telemetry(h.device_id, msg(h, 1, bomba=True))
+    assert initial.telemetry.bomba is True
+    incomplete = msg(h, 2)
+    incomplete.pop("bomba")
+    result = await h.c.ingest.handle_telemetry(h.device_id, incomplete)
+    assert result.invalid
+    assert h.c.ingest.latest(h.device_id).telemetry.bomba is True
+    assert await scalar(h, select(func.count()).select_from(T.tbl_telemetria)) == 1

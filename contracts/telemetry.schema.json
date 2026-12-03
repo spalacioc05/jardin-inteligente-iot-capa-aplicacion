@@ -2,13 +2,17 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://jardin-iot.local/contracts/telemetry.schema.json",
   "title": "Telemetría del jardín (contrato v1, PROPUESTO; identidad = dispositivo + sesión de arranque + secuencia)",
-  "description": "Mensaje de telemetría de la ESP32 hacia la capa de aplicación. Las lecturas inválidas o desconocidas se envían como null (nunca como 0). Campos adicionales se toleran y se ignoran.",
+  "description": "Mensaje de telemetría de la ESP32 hacia la capa de aplicación. Las lecturas inválidas o desconocidas se envían como null (nunca como 0). Los cuatro estados de salida se exigen de forma explícita. Campos adicionales se toleran y se ignoran.",
   "type": "object",
   "required": [
     "schema_version",
     "device_id",
     "sesion_arranque",
-    "secuencia"
+    "secuencia",
+    "bomba",
+    "iluminacion",
+    "buzzer",
+    "bloqueo_tiempo"
   ],
   "properties": {
     "schema_version": {

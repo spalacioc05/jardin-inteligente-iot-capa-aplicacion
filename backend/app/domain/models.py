@@ -12,6 +12,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    StrictBool,
     ValidationInfo,
     computed_field,
     field_validator,
@@ -254,12 +255,12 @@ class TelemetryIn(BaseModel):
     temperatura_ambiente: float | None = None
     humedad_ambiente: float | None = None
 
-    bomba: bool = False
-    iluminacion: bool = False
-    buzzer: bool = False
+    bomba: StrictBool
+    iluminacion: StrictBool
+    buzzer: StrictBool
     indicador: Indicator | None = None
     emergencia: bool | None = None
-    bloqueo_tiempo: bool = False
+    bloqueo_tiempo: StrictBool
     modo_bomba: Mode | None = None
     modo_iluminacion: Mode | None = None
     config_version: int | None = Field(default=None, ge=0)

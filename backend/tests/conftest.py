@@ -10,6 +10,7 @@ from app.domain.models import utcnow
 from app.main import create_app
 from app.settings import Settings
 
+OUTPUTS_OFF = {"bomba": False, "iluminacion": False, "buzzer": False, "bloqueo_tiempo": False}
 TOKENS = "admintoken-123:admin,operatortok-123:operator,viewertoken-123:viewer"
 
 

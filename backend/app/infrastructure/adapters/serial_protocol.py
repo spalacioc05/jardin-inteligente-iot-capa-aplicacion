@@ -76,15 +76,15 @@ def parse_line(text: str) -> dict[str, Any]:
     """Objeto JSON del firmware. Versión distinta, tipo ausente o CRC malo → `ProtocolError`."""
     if len(text.encode("utf-8")) > MAX_LINE_BYTES:
         raise ProtocolError("línea demasiado larga")
-    if crc_ok(text) is False:
-        raise ProtocolError("CRC inválido")
     try:
         obj = json.loads(text)
     except ValueError as exc:
         raise ProtocolError("JSON inválido") from exc
     if not isinstance(obj, dict) or not isinstance(obj.get("t"), str):
         raise ProtocolError("falta el tipo de mensaje")
-    if obj.get("v") != PROTOCOL_VERSION:
+    if "crc" in obj and crc_ok(text) is not True:
+        raise ProtocolError("CRC inválido")
+    if type(obj.get("v")) is not int or obj["v"] != PROTOCOL_VERSION:
         raise ProtocolError(f"versión de protocolo no soportada: {obj.get('v')!r}")
     return obj
 
@@ -145,6 +145,8 @@ class Capabilities:
 
 
 def parse_caps(obj: dict[str, Any]) -> Capabilities:
+    if type(obj.get("proto")) is not int or obj["proto"] != PROTOCOL_VERSION:
+        raise ProtocolError("versión de capacidades no soportada")
     cmds_raw = obj.get("cmds")
     if not isinstance(cmds_raw, list):
         raise ProtocolError("`cmds` ausente")

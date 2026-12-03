@@ -22,6 +22,7 @@ import httpx
 import pytest
 
 from app.settings import REPO_ROOT
+from tests.conftest import OUTPUTS_OFF
 
 pytestmark = pytest.mark.supabase_local
 
@@ -399,6 +400,7 @@ def _fila(dev: str, sesion: str, seq: int, **extra: Any) -> dict[str, Any]:
     if extra.get("distancia_tanque_cm", 3.0) is None:
         calidad["distancia"] = "SIN_DATO"
     return {
+        **OUTPUTS_OFF,
         "calidad": calidad,
         "device_id": dev,
         "sesion_arranque": sesion,
@@ -645,3 +647,134 @@ def test_mantenimiento_limite_de_frecuencia(world):
     codes = [_mant(op, a).status_code for _ in range(66)]
     assert any(c >= 400 for c in codes), "debe aplicarse el límite de 60 registros por hora"
     assert codes.index(next(c for c in codes if c >= 400)) >= 40
+
+
+def test_plant_catalog_history_and_permissions(world):
+    a, b, actors = world["a"], world["b"], world["actors"]
+    viewer = actors["viewer"].token
+    operator = actors["operator"].token
+    outsider = actors["outsider"].token
+    catalog = rest("view_api_especie_planta", token=viewer)
+    assert catalog.is_success, catalog.text
+    assert {row["cod_especie_planta"] for row in catalog.json()} >= {"callisia_navicularis"}
+    assignment = {
+        "p_cod_dispositivo": a,
+        "p_cod_estado_identificacion": "TENTATIVA",
+        "p_cod_especie_planta": "callisia_navicularis",
+        "p_desc_version_catalogo": "dato-del-cliente",
+    }
+    assert rpc("fn_asignar_planta", viewer, **assignment).status_code == 403
+    assert (
+        rpc("fn_asignar_planta", operator, **{**assignment, "p_cod_dispositivo": b}).status_code
+        == 403
+    )
+    assert rpc("fn_asignar_planta", None, **assignment).status_code in (401, 403)
+    first = rpc("fn_asignar_planta", operator, **assignment)
+    assert first.is_success, first.text
+    assert first.json()["desc_version_catalogo"] != assignment["p_desc_version_catalogo"]
+    second = rpc(
+        "fn_asignar_planta",
+        actors["admin"].token,
+        p_cod_dispositivo=a,
+        p_cod_estado_identificacion="NO_CONFIRMADA",
+        p_desc_nombre_personalizado="Perfil manual de prueba",
+    )
+    assert second.is_success, second.text
+    assert second.json()["desc_version_catalogo"] is None
+    res = rest("view_api_planta_dispositivo", token=viewer, params={"cod_dispositivo": f"eq.{a}"})
+    assert res.is_success, res.text
+    previous, current = sorted(res.json(), key=lambda row: row["num_version"])
+    assert previous["fecha_vigencia_hasta"] == current["fecha_vigencia_desde"]
+    assert current["es_vigente"] and not previous["es_vigente"]
+    assert rest("view_api_planta_dispositivo", token=outsider).json() == []
+    for actor in (viewer, actors["admin"].token):
+        response = rest("view_api_planta_dispositivo", token=actor, method="POST", body={})
+        assert response.status_code >= 400, response.text
+
+
+def test_usb_capabilities_expire_and_cannot_be_granted_by_users(world):
+    actors = world["actors"]
+    code = f"AUTHZ_USB_{world['run']}".upper()
+    params = {"p_cod_dispositivo": code, "p_comandos": ["MODO_BOMBA"]}
+    try:
+        registered = service_rpc(
+            "fn_puente_registrar_dispositivo",
+            p_cod_dispositivo=code,
+            p_desc_nombre="Fixture USB",
+            p_cod_tipo_adaptador="serial_usb",
+            p_es_simulado=False,
+        )
+        assert registered.is_success, registered.text
+        admin = actors["admin"].token
+        denied = rpc("fn_puente_capacidades_serial", admin, **params)
+        assert denied.status_code in (401, 403, 404), denied.text
+        attempt = rpc("fn_solicitar_comando", admin, p_cod_dispositivo=code, **CMD)
+        assert attempt.json()["code"] == "P0412", attempt.text
+        assert service_rpc("fn_puente_capacidades_serial", **params).is_success
+        own = rest(
+            "view_api_capacidad_comando_serial",
+            token=admin,
+            params={"cod_dispositivo": f"eq.{code}"},
+        )
+        assert own.is_success and [row["cod_tipo_comando"] for row in own.json()] == [
+            "MODO_BOMBA"
+        ], own.text
+        assert rest("view_api_capacidad_comando_serial", token=actors["viewer"].token).json() == []
+        # La lista es exacta, aun para el administrador.
+        assert (
+            rpc("fn_solicitar_comando", admin, p_cod_dispositivo=code, **CMD).json()["code"]
+            == "P0412"
+        )
+        allowed = rpc(
+            "fn_solicitar_comando",
+            admin,
+            p_cod_dispositivo=code,
+            p_cod_tipo_comando="MODO_BOMBA",
+            p_cod_valor="MANUAL",
+        )
+        assert allowed.is_success, (
+            allowed.text
+        )  # el resto de reglas aún puede rechazar por falta de telemetría
+        sql(
+            "update core_schema.tbl_capacidad_comando_serial set fecha_expiracion = now() - interval '1 second' "
+            "where id_dispositivo = (select id_dispositivo from core_schema.tbl_dispositivo "
+            f"where cod_dispositivo = '{code}')"
+        )
+        expired = rpc(
+            "fn_solicitar_comando",
+            admin,
+            p_cod_dispositivo=code,
+            p_cod_tipo_comando="MODO_BOMBA",
+            p_cod_valor="MANUAL",
+        )
+        assert expired.json()["code"] == "P0412", expired.text
+        config = rpc(
+            "fn_actualizar_configuracion_deseada",
+            admin,
+            p_cod_dispositivo=code,
+            p_valores={"umbral_humedad_suelo_pct": 42},
+        )
+        assert config.json()["code"] == "P0412", config.text
+    finally:
+        sql(f"delete from core_schema.tbl_dispositivo where cod_dispositivo = '{code}'")
+
+
+def test_bridge_rejects_missing_output_in_history_and_current_state(world):
+    dev = world["a"]
+    frame = _fila(dev, "partial-" + world["run"], 1)
+    del frame["buzzer"]
+    response = service_rpc("fn_puente_ingestar_telemetria", p_filas=[frame])
+    assert response.is_success, response.text
+    assert response.json()["resultados"] == [
+        {"i": 0, "estado": "rechazada", "error": "P0422:SALIDAS_NO_REPORTADAS"}
+    ]
+    response = service_rpc(
+        "fn_puente_actualizar_estado_actual",
+        p_cod_dispositivo=dev,
+        p_telemetria=frame,
+        p_cod_estado_conexion="ONLINE",
+        p_fecha_ultimo_mensaje=None,
+        p_desc_motivo_conexion=None,
+    )
+    assert response.is_success, response.text
+    assert response.json()["rechazada"] is True

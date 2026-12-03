@@ -62,14 +62,17 @@ def _device(c: Container, device_id: str) -> None:
         raise ApiError(404, "DEVICE_NOT_FOUND", f"Dispositivo '{device_id}' no encontrado.")
 
 
-def _writable(c: Container, device_id: str) -> None:
-    """Rechaza órdenes/configuración hacia una fuente de sólo lectura (USB serial con el firmware actual)."""
+def _writable(c: Container, device_id: str, *, configuration: bool = False) -> None:
+    """USB v1 negocia órdenes, pero nunca admite cambios de configuración."""
+    adapter = c.ingest.devices[device_id].adapter
+    if configuration and adapter is AdapterKind.SERIAL_USB:
+        raise ApiError(409, "DEVICE_READ_ONLY", "El firmware USB no admite configuración remota.")
     if c.manager.is_read_only(device_id):
         raise ApiError(
             409,
             "DEVICE_READ_ONLY",
-            "Este dispositivo está conectado por USB serial en modo de sólo lectura: el firmware actual "
-            "transmite telemetría pero no recibe órdenes ni configuración.",
+            "El enlace USB está en modo de sólo lectura mientras las órdenes estén deshabilitadas "
+            "o falten capacidades vigentes del firmware.",
         )
 
 
@@ -220,7 +223,7 @@ async def put_configuration(
     """Actualiza la configuración *deseada*. Los límites críticos no son editables
     (`extra=forbid` rechaza cualquier campo que no sea configurable)."""
     _device(c, device_id)
-    _writable(c, device_id)
+    _writable(c, device_id, configuration=True)
     c.config_limiter.check(f"cfg:{p.actor}")
     try:
         return await c.config.update(device_id, body, p)
@@ -237,7 +240,7 @@ async def restore_configuration(
     device_id: str, c: C, p: Annotated[Principal, Depends(CONTROL)]
 ) -> ConfigState:
     _device(c, device_id)
-    _writable(c, device_id)
+    _writable(c, device_id, configuration=True)
     c.config_limiter.check(f"cfg:{p.actor}")
     return await c.config.restore_defaults(device_id, p)
 

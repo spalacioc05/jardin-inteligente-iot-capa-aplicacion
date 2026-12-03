@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Literal
 
 from app.application.config_service import ConfigService
@@ -87,6 +87,10 @@ class CommandService:
         if rec.connection is not Connection.ONLINE:
             return [Reason.DISPOSITIVO_DESCONECTADO]
         t = rec.telemetry
+        info = self.ingest.devices.get(device_id)
+        if info is not None and info.adapter.value == "serial_usb":
+            # El firmware toma la decisión con sus límites físicos y entrega el motivo por ACK.
+            return []
         if req.comando is CommandKind.RIEGO_MANUAL:
             cfg = await self.config.get(device_id)
             effective = cfg.applied or cfg.desired
@@ -114,6 +118,7 @@ class CommandService:
         principal: Principal,
         *,
         origin: Literal["local", "cloud"] = "local",
+        expires_at: datetime | None = None,
     ) -> tuple[Command, bool]:
         """Crea y envía una orden. Devuelve (orden, es_nueva). Lanza `CommandBlocked`."""
         info = self.ingest.devices.get(device_id)
@@ -129,6 +134,12 @@ class CommandService:
 
         now = utcnow()
         ttl = req.ttl_s or self.default_ttl_s
+        caps_ttl = getattr(self.gateway, "command_ttl_cap_ms", lambda _d: None)(device_id)
+        if caps_ttl is not None:
+            ttl = min(ttl, caps_ttl / 1000)
+        expiration = now + timedelta(seconds=ttl)
+        if expires_at is not None:
+            expiration = min(expiration, expires_at)
         duration = req.duracion_s
         if req.comando is CommandKind.RIEGO_MANUAL and req.estado == "ON" and duration is None:
             cfg = await self.config.get(device_id)
@@ -144,7 +155,7 @@ class CommandService:
             origin=origin,
             simulated=info.simulated,
             created_at=now,
-            expires_at=now + timedelta(seconds=ttl),
+            expires_at=expiration,
         )
 
         blockers = await self.evaluate(device_id, req)
@@ -200,7 +211,10 @@ class CommandService:
         except (AdapterError, TimeoutError) as exc:
             reason = exc.reason if isinstance(exc, AdapterError) else Reason.ERROR_DE_ENVIO.value
             log.warning("no se pudo entregar %s: %s", cmd.id, exc)
-            await self._finish(cmd.id, CommandState.FALLIDO, reason)
+            final = (
+                CommandState.EXPIRADO if reason == Reason.COMANDO_EXPIRADO else CommandState.FALLIDO
+            )
+            await self._finish(cmd.id, final, reason)
             return
         if await self.repo.transition_command(
             cmd.id, CommandState.ENVIADO, {CommandState.PENDIENTE}, sent_at=utcnow()

@@ -5,6 +5,7 @@ from datetime import timedelta
 import pytest
 
 from app.domain.models import CommandKind, DeviceCommand, utcnow
+from tests.conftest import OUTPUTS_OFF
 
 
 async def latest(h):
@@ -227,6 +228,7 @@ async def test_telemetry_dedup_and_consolidation(h):
     await h.scenario("normal", warmup=1)
     ing = h.c.ingest
     raw = {
+        **OUTPUTS_OFF,
         "sesion_arranque": "boot-dup",
         "secuencia": 1,
         "device_id": h.device_id,
@@ -250,6 +252,7 @@ async def test_out_of_range_readings_become_null(h):
     res = await h.c.ingest.handle_telemetry(
         h.device_id,
         {
+            **OUTPUTS_OFF,
             "sesion_arranque": "t-boot",
             "secuencia": 1,
             "humedad_suelo": 140,
@@ -294,6 +297,7 @@ async def test_backend_flags_inconsistent_device_report(h):
     await h.c.ingest.handle_telemetry(
         h.device_id,
         {
+            **OUTPUTS_OFF,
             "sesion_arranque": "t-boot",
             "secuencia": 1,
             "bomba": True,

@@ -5,14 +5,16 @@ Es un dato descriptivo escrito por una persona. NO modifica parámetros del hard
 
 from __future__ import annotations
 
-from datetime import timedelta
 from typing import Any
 
 from app.application.ports import Principal
 from app.domain import plants
 from app.domain.catalog import CATALOG_IDS
-from app.domain.models import utcnow
-from app.infrastructure.persistence.plant_repository import PlantConflict, PlantRepository
+from app.infrastructure.persistence.plant_repository import (
+    PlantConflict,
+    PlantRateLimit,
+    PlantRepository,
+)
 
 NAME_MAX = 80
 NOTES_MAX = 500
@@ -56,9 +58,6 @@ class PlantService:
             raise PlantError(
                 422, "VALIDATION_ERROR", f"Las notas admiten hasta {NOTES_MAX} caracteres."
             )
-        recent = await self.repo.count_assignments_since(p.actor, utcnow() - timedelta(hours=1))
-        if recent >= RATE_LIMIT_PER_HOUR:
-            raise PlantError(429, "RATE_LIMITED", "Demasiadas asignaciones en la última hora.")
         try:
             return await self.repo.assign(
                 device_id,
@@ -66,10 +65,15 @@ class PlantService:
                 state=state,
                 custom_name=name,
                 notes=text,
-                catalog_version=plants.load_catalog()["version"],
+                catalog_version=plants.load_catalog()["version"] if species_id else None,
                 assigner=p.actor,
                 role=p.role,
+                max_per_hour=RATE_LIMIT_PER_HOUR,
             )
+        except PlantRateLimit as exc:
+            raise PlantError(
+                429, "RATE_LIMITED", "Demasiadas asignaciones en la última hora."
+            ) from exc
         except PlantConflict as exc:
             raise PlantError(
                 409,

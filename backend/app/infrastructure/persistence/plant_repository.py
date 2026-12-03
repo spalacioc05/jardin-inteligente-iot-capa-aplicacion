@@ -6,10 +6,10 @@ otra con la versión siguiente, todo en una transacción y con auditoría `plant
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select, text, update
 from sqlalchemy.exc import IntegrityError
 
 from app.domain.catalog import CATALOG_IDS, cid
@@ -20,6 +20,10 @@ from app.infrastructure.persistence.db import Database
 
 class PlantConflict(Exception):
     """Dos asignaciones simultáneas al mismo dispositivo (la restricción de «una sola vigente» lo detectó)."""
+
+
+class PlantRateLimit(Exception):
+    """Se alcanzó el cupo de asignaciones del actor."""
 
 
 def _iso(d: datetime | None) -> str | None:
@@ -157,17 +161,6 @@ class PlantRepository:
             ).all()
         return [self._row(r) for r in rows], total
 
-    async def count_assignments_since(self, assigner: str, since: datetime) -> int:
-        p = T.tbl_planta_dispositivo
-        async with self.db.session() as s:
-            return (
-                await s.execute(
-                    select(func.count())
-                    .select_from(p)
-                    .where(p.c.desc_asignador == assigner, p.c.fecha_vigencia_desde > since)
-                )
-            ).scalar_one()
-
     async def assign(
         self,
         device_id: str,
@@ -179,10 +172,10 @@ class PlantRepository:
         catalog_version: str | None,
         assigner: str,
         role: str | None,
+        max_per_hour: int,
     ) -> dict[str, Any]:
         dev = await self._device_pk(device_id)
         p = T.tbl_planta_dispositivo
-        now = utcnow()
         species_pk: int | None = None
         if species_id is not None:
             species_pk = (await self.species_ids()).get(species_id)
@@ -191,6 +184,23 @@ class PlantRepository:
         source = "curado_proyecto" if species_id is not None else "manual_usuario"
         try:
             async with self.db.session() as s:
+                # Tomar el bloqueo de escritura antes de fechar y contar. Así dos
+                # peticiones SQLite no crean intervalos invertidos ni exceden el cupo.
+                if s.bind and s.bind.dialect.name == "sqlite":
+                    await s.execute(text("BEGIN IMMEDIATE"))
+                now = utcnow()
+                count = (
+                    await s.execute(
+                        select(func.count())
+                        .select_from(p)
+                        .where(
+                            p.c.desc_asignador == assigner,
+                            p.c.fecha_vigencia_desde > now - timedelta(hours=1),
+                        )
+                    )
+                ).scalar_one()
+                if count >= max_per_hour:
+                    raise PlantRateLimit
                 await s.execute(
                     update(p)
                     .where(p.c.id_dispositivo == dev, p.c.fecha_vigencia_hasta.is_(None))
