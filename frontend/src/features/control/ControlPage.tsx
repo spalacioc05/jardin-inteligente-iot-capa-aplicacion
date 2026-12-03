@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Droplets, Lightbulb, Lock, ShieldAlert, Timer } from 'lucide-react'
+import { ArrowRight, Droplets, Info, Lightbulb, Lock, ShieldAlert, Timer } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -9,6 +9,7 @@ import { ConnectionPill } from '@/components/status'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardBody, CardHeader } from '@/components/ui/card'
+import { Dialog } from '@/components/ui/dialog'
 import { Field, Input } from '@/components/ui/field'
 import { Segmented } from '@/components/ui/segmented'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -17,7 +18,10 @@ import { useAuth } from '@/hooks/useAuth'
 import { isTerminal, useCommandRunner } from '@/hooks/useCommandRunner'
 import { useDevices } from '@/hooks/useDevices'
 import { useCommands, useConfig, useSoilThreshold, useStatus } from '@/hooks/queries'
-import { fmtDateTime, fmtTime, reasonLabel } from '@/lib/format'
+import { adapterCapabilityView, controlAvailability, deriveActuatorView, EXTRA_REASON, type ActuatorView, type Phase } from '@/lib/controlState'
+import { fmtAgo, fmtDateTime, fmtTime, reasonLabel } from '@/lib/format'
+import { NOMINAL_FLOW_L_PER_H, nominalVolumeL } from '@/lib/analytics/water'
+import { service } from '@/services'
 import { PUMP_MAX_S, pumpBlockers } from '@/lib/rules'
 import type { Command, Mode } from '@/types/api'
 
@@ -45,6 +49,35 @@ function CommandStatus({ c }: { c: Command | null }) {
   )
 }
 
+const PHASE: Record<Phase, { label: string; tone: 'neutral' | 'warn' | 'ok' | 'danger' | 'water' }> = {
+  sin_orden: { label: 'Sin órdenes', tone: 'neutral' }, esperando_confirmacion: { label: 'Esperando confirmación', tone: 'warn' }, confirmada: { label: 'Confirmada', tone: 'ok' },
+  rechazada: { label: 'Rechazada', tone: 'danger' }, expirada: { label: 'Expirada', tone: 'danger' }, fallida: { label: 'Fallida', tone: 'danger' }, diferencia: { label: 'Estado distinto', tone: 'warn' },
+}
+
+/** Solicitado (lo que se pidió) frente a confirmado (lo que el dispositivo reporta): nunca se confunden. */
+function RequestedVsConfirmed({ view, testId }: { view: ActuatorView; testId: string }) {
+  const p = PHASE[view.phase]
+  return (
+    <div className="rounded-xl border border-line p-3" data-testid={testId} data-phase={view.phase} data-confirmed={view.confirmed.on === null ? 'desconocido' : view.confirmed.on ? 'on' : 'off'}>
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-sm">
+        <div><p className="text-xs text-ink-2">Solicitado</p><p className="font-medium text-ink" data-testid={`${testId}-requested`}>{view.requested ? view.requested.label : 'Sin orden'}</p>{view.requested && <p className="text-xs text-ink-2">{fmtTime(view.requested.at)}</p>}</div>
+        <ArrowRight className="size-4 text-ink-2" aria-hidden />
+        <div><p className="text-xs text-ink-2">Reportado por el dispositivo</p><p className="font-medium text-ink" data-testid={`${testId}-confirmed`}>{view.confirmed.label}</p>{view.confirmed.at && <p className="text-xs text-ink-2">{fmtAgo(view.confirmed.at)}</p>}</div>
+      </div>
+      <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-2"><Badge tone={p.tone}>{p.label}</Badge><span>{view.summary}</span></p>
+    </div>
+  )
+}
+
+function BlockReasons({ reasons, testId }: { reasons: string[]; testId: string }) {
+  if (!reasons.length) return <p className="text-sm text-brand" data-testid={testId}>Sin bloqueos conocidos: la orden puede enviarse.</p>
+  return (
+    <ul id={testId} data-testid={testId} className="space-y-1">
+      {reasons.map((b) => <li key={b} className="flex items-center gap-2 text-sm text-danger"><Lock className="size-3.5 shrink-0" aria-hidden />{EXTRA_REASON[b] ?? reasonLabel(b)}</li>)}
+    </ul>
+  )
+}
+
 export default function ControlPage() {
   const { selected } = useDevices()
   const id = selected?.id
@@ -56,6 +89,9 @@ export default function ControlPage() {
   const pump = useCommandRunner(id)
   const light = useCommandRunner(id)
   const modeRunner = useCommandRunner(id)
+  const [confirming, setConfirming] = useState<number | null>(null)
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => { const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i) }, [])
 
   const manualDuration = (config.data?.applied ?? config.data?.desired)?.duracion_manual_s ?? 10
   const form = useForm<{ duracion_s: number }>({ resolver: zodResolver(durationSchema) as never, values: { duracion_s: manualDuration } })
@@ -70,7 +106,17 @@ export default function ControlPage() {
   const pumpMode: Mode | null = t?.modo_bomba ?? null
   const lightMode: Mode | null = t?.modo_iluminacion ?? null
   const disabledReason = !canControl ? 'Su rol (observador) sólo permite consultar.' : !online ? 'El dispositivo está desconectado.' : null
-  const startBlocked = blockers.length > 0
+  const simulated = s?.simulated ?? selected.simulated
+  const cap = adapterCapabilityView(s?.adapter ?? selected.adapter, simulated, service.kind)
+  const cmds = history.data?.items ?? []
+  const lastAt = s?.last_reference_at ?? s?.last_measurement_at ?? null
+  const pumpView = deriveActuatorView('bomba', cmds, t, lastAt, now)
+  const lightView = deriveActuatorView('iluminacion', cmds, t, lastAt, now)
+  const pumpAvail = controlAvailability({ canControl, online, blockers: blockers.filter((b) => b !== 'DISPOSITIVO_DESCONECTADO') })
+  const lightAvail = controlAvailability({ canControl, online, extra: lightMode !== 'MANUAL' ? ['LUZ_EN_AUTOMATICO'] : [] })
+  const stopAvail = controlAvailability({ canControl, online, extra: t?.bomba ? [] : ['BOMBA_APAGADA'] })
+  const pumpModeOk = cap.supports('MODO_BOMBA')
+  const lightModeOk = cap.supports('MODO_ILUMINACION')
 
   return (
     <div className="space-y-5">
@@ -95,24 +141,24 @@ export default function ControlPage() {
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-sm font-medium text-ink">Modo de operación</span>
-                  <Segmented<Mode> label="Modo de la bomba" value={pumpMode ?? 'AUTO'} disabled={!canControl || !online || modeRunner.sending}
+                  <Segmented<Mode> label="Modo de la bomba" value={pumpMode ?? 'AUTO'} disabled={!canControl || !online || modeRunner.sending || !pumpModeOk}
                     onChange={(m) => modeRunner.run({ comando: 'MODO_BOMBA', estado: m })} options={[{ value: 'AUTO', label: 'Automático' }, { value: 'MANUAL', label: 'Manual' }]} />
                 </div>
-                <form className="space-y-3" noValidate onSubmit={form.handleSubmit((v) => pump.run({ comando: 'RIEGO_MANUAL', estado: 'ON', duracion_s: v.duracion_s }))}>
+                <RequestedVsConfirmed view={pumpView} testId="pump-state" />
+                <form className="space-y-3" noValidate onSubmit={form.handleSubmit((v) => setConfirming(v.duracion_s))}>
                   <Field label="Duración del riego (segundos)" htmlFor="duracion_s" hint={`Entre 1 y ${PUMP_MAX_S} s. Propuesta de la configuración: ${manualDuration} s.`} error={form.formState.errors.duracion_s?.message}>
                     <Input id="duracion_s" type="number" inputMode="numeric" min={1} max={PUMP_MAX_S} aria-invalid={!!form.formState.errors.duracion_s} disabled={!canControl} {...form.register('duracion_s')} />
                   </Field>
                   <div className="flex flex-wrap gap-2">
-                    <Button type="submit" variant="primary" loading={pump.sending} disabled={!canControl || !online || startBlocked} data-testid="pump-start">Iniciar riego</Button>
-                    <Button variant="secondary" disabled={!canControl || !t?.bomba} loading={pump.sending} onClick={() => pump.run({ comando: 'RIEGO_MANUAL', estado: 'OFF' })} data-testid="pump-stop">Detener bomba</Button>
+                    <Button type="submit" variant="primary" loading={pump.sending} disabled={!pumpAvail.allowed} aria-describedby="pump-block-reasons" data-testid="pump-start">Iniciar riego</Button>
+                    <Button variant="secondary" disabled={!stopAvail.allowed} aria-describedby={stopAvail.allowed ? undefined : 'pump-stop-reasons'} loading={pump.sending} onClick={() => pump.run({ comando: 'RIEGO_MANUAL', estado: 'OFF' })} data-testid="pump-stop">Detener bomba</Button>
                   </div>
                 </form>
 
                 <div data-testid="lockouts" className="rounded-xl border border-line p-3">
                   <p className="text-sm font-medium text-ink">Bloqueos para iniciar riego</p>
-                  {blockers.length === 0 ? <p className="mt-1 text-sm text-brand">Sin bloqueos conocidos: la orden puede enviarse.</p> : (
-                    <ul className="mt-1.5 space-y-1">{blockers.map((b) => <li key={b} className="flex items-center gap-2 text-sm text-danger"><Lock className="size-3.5 shrink-0" aria-hidden />{reasonLabel(b)}</li>)}</ul>
-                  )}
+                  <div className="mt-1.5"><BlockReasons reasons={pumpAvail.reasons} testId="pump-block-reasons" /></div>
+                  {!stopAvail.allowed && <div className="mt-2 border-t border-line pt-2"><p className="text-xs font-medium text-ink-2">Detener la bomba no está disponible:</p><div id="pump-stop-reasons" data-testid="pump-stop-reasons" className="mt-1"><BlockReasons reasons={stopAvail.reasons} testId="pump-stop-reasons-list" /></div></div>}
                   <p className="mt-2 text-xs text-ink-2">Protecciones del firmware: tanque 2–4 cm, humedad &lt; umbral, máx. {PUMP_MAX_S} s continuos, reposo de 5 s.</p>
                 </div>
                 {pump.blocked && (
@@ -137,13 +183,15 @@ export default function ControlPage() {
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-sm font-medium text-ink">Modo de operación</span>
-                  <Segmented<Mode> label="Modo de la iluminación" value={lightMode ?? 'AUTO'} disabled={!canControl || !online || modeRunner.sending}
+                  <Segmented<Mode> label="Modo de la iluminación" value={lightMode ?? 'AUTO'} disabled={!canControl || !online || modeRunner.sending || !lightModeOk}
                     onChange={(m) => modeRunner.run({ comando: 'MODO_ILUMINACION', estado: m })} options={[{ value: 'AUTO', label: 'Automático' }, { value: 'MANUAL', label: 'Manual' }]} />
                 </div>
+                <RequestedVsConfirmed view={lightView} testId="light-state" />
                 <div className="flex flex-wrap gap-2">
-                  <Button variant="primary" disabled={!canControl || !online || lightMode !== 'MANUAL' || !!t?.iluminacion} loading={light.sending} onClick={() => light.run({ comando: 'ILUMINACION_MANUAL', estado: 'ON' })} data-testid="light-on">Encender</Button>
-                  <Button variant="secondary" disabled={!canControl || !online || lightMode !== 'MANUAL' || !t?.iluminacion} loading={light.sending} onClick={() => light.run({ comando: 'ILUMINACION_MANUAL', estado: 'OFF' })} data-testid="light-off">Apagar</Button>
+                  <Button variant="primary" aria-describedby="light-block-reasons" disabled={!lightAvail.allowed || !!t?.iluminacion} loading={light.sending} onClick={() => light.run({ comando: 'ILUMINACION_MANUAL', estado: 'ON' })} data-testid="light-on">Encender</Button>
+                  <Button variant="secondary" aria-describedby="light-block-reasons" disabled={!lightAvail.allowed || !t?.iluminacion} loading={light.sending} onClick={() => light.run({ comando: 'ILUMINACION_MANUAL', estado: 'OFF' })} data-testid="light-off">Apagar</Button>
                 </div>
+                <div className="rounded-xl border border-line p-3"><p className="text-sm font-medium text-ink">Disponibilidad de los controles</p><div className="mt-1.5"><BlockReasons reasons={lightAvail.reasons} testId="light-block-reasons" /></div></div>
                 {lightMode !== 'MANUAL' && <p className="text-sm text-ink-2">En modo automático la luz se enciende cuando la iluminación ambiental es igual o inferior al umbral configurado. Cambie a manual para controlarla.</p>}
                 <CommandStatus c={light.last} />
               </div>
@@ -151,6 +199,38 @@ export default function ControlPage() {
           </CardBody>
         </Card>
       </div>
+
+      {/* Capacidad real del adaptador */}
+      <Card data-testid="adapter-capability" data-adapter={s?.adapter ?? selected.adapter}>
+        <CardHeader icon={<Info className="size-4" />} title={`Capacidad del adaptador: ${cap.capability.label}`} subtitle="Qué puede entregar esta fuente de datos y cómo se confirma cada orden." />
+        <CardBody>
+          <ul className="grid gap-1.5 text-sm sm:grid-cols-2">
+            {([['RIEGO_MANUAL', 'Riego manual'], ['ILUMINACION_MANUAL', 'Iluminación manual'], ['MODO_BOMBA', 'Modo de la bomba'], ['MODO_ILUMINACION', 'Modo de la iluminación']] as const).map(([k, label]) => (
+              <li key={k} data-testid={`cap-${k}`} data-supported={cap.supports(k)} className={cap.supports(k) ? 'text-ink' : 'text-ink-2 line-through'}>{cap.supports(k) ? '✓' : '✕'} {label}{cap.supports(k) ? '' : ' (no soportado por este adaptador)'}</li>
+            ))}
+          </ul>
+          <p className="mt-3 text-sm text-ink"><span className="font-medium">Confirmación:</span> {cap.capability.confirmation}</p>
+          <p className="mt-1 text-xs text-ink-2">{cap.capability.note}</p>
+          {cap.warning && <p role="note" data-testid="capability-warning" className="mt-3 rounded-xl bg-warn-soft px-3 py-2 text-sm text-warn">{cap.warning}</p>}
+        </CardBody>
+      </Card>
+
+      <Dialog open={confirming !== null} onOpenChange={(o) => !o && setConfirming(null)} title="Confirmar riego manual" description={simulated ? 'Dispositivo SIMULADO: no actuará sobre el hardware real.' : 'Esta orden hará girar la bomba del montaje real.'}>
+        {confirming !== null && (
+          <div className="space-y-3" data-testid="pump-confirm-dialog">
+            <ul className="space-y-1 text-sm text-ink">
+              <li>Dispositivo: <b>{selected.name}</b>{simulated ? ' · SIMULADO' : ''}</li>
+              <li>Duración: <b className="tabular">{confirming} s</b> (límite del firmware: {PUMP_MAX_S} s)</li>
+              <li>Agua nominal aproximada: <b className="tabular">≈ {nominalVolumeL(confirming).toFixed(2).replace('.', ',')} L</b> <span className="text-ink-2">({NOMINAL_FLOW_L_PER_H} L/h nominales, estimación)</span></li>
+            </ul>
+            <p className="text-xs text-ink-2">La orden caduca si el dispositivo no la confirma y la ESP32 puede rechazarla por sus protecciones (tanque, humedad, reposo).</p>
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setConfirming(null)} data-testid="pump-cancel">Cancelar</Button>
+              <Button variant="primary" loading={pump.sending} onClick={() => { pump.run({ comando: 'RIEGO_MANUAL', estado: 'ON', duracion_s: confirming }); setConfirming(null) }} data-testid="pump-confirm">Confirmar y enviar</Button>
+            </div>
+          </div>
+        )}
+      </Dialog>
 
       {/* Historial de órdenes */}
       <Card>
