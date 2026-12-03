@@ -102,3 +102,15 @@ def test_git_really_ignores_macos_metadata_and_credentials():
         assert _git_ignored(p) == 0, f"{p} debería estar ignorado"
     for p in (".env.example", "frontend/.env.example"):
         assert _git_ignored(p) == 1, f"{p} NO debe ignorarse"
+
+
+def test_playwright_aisla_las_pruebas_de_la_nube_y_del_hardware():
+    """El .env del repo puede traer credenciales reales: el servidor E2E debe forzar modo offline."""
+    cfg = (REPO_ROOT / "frontend" / "playwright.config.ts").read_text(encoding="utf-8")
+    for needle in (
+        "CLOUD_SYNC_ENABLED: 'false'",
+        "REAL_ADAPTER: 'none'",
+        "SUPABASE_URL: ''",
+        "SUPABASE_SECRET_KEY: ''",
+    ):
+        assert needle in cfg, f"playwright.config.ts debe fijar {needle}"

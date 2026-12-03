@@ -16,7 +16,21 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
     command: `rm -f ${DB}* && npm run build && cd ../backend && .venv/bin/uvicorn --factory app.main:app_factory --host 127.0.0.1 --port ${PORT}`,
-    env: { DATABASE_URL: `sqlite+aiosqlite:///${DB}`, SIMULATOR_LATENCY_S: '0.1' },
+    // Aislamiento total: el .env del repositorio puede traer credenciales de Supabase y un adaptador real.
+    // Las variables de entorno tienen prioridad sobre .env, de modo que las pruebas nunca sincronizan
+    // con la nube ni hablan con hardware.
+    env: {
+      DATABASE_URL: `sqlite+aiosqlite:///${DB}`,
+      SIMULATOR_LATENCY_S: '0.1',
+      SIMULATOR_ENABLED: 'true',
+      REAL_ADAPTER: 'none',
+      CLOUD_SYNC_ENABLED: 'false',
+      CLOUD_SYNC_SIMULATED: 'false',
+      SUPABASE_URL: '',
+      SUPABASE_SECRET_KEY: '',
+      MQTT_HOST: '',
+      RAINMAKER_REFRESH_TOKEN: '',
+    },
     url: `http://127.0.0.1:${PORT}/api/v1/health`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
